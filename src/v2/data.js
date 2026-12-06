@@ -23,7 +23,7 @@ export const STATS = [
     { value: String(WORKS.length), label: 'Products shipped' },
     { value: String(WORKS.filter(w => w.phones.length).length), label: 'Mobile apps' },
     { value: String(new Set(WORKS.flatMap(w => w.tags).filter(t => /ethereum|solana/i.test(t))).size), label: 'Blockchains' },
-    { value: '3+', label: 'Years building' },
+    { value: '4+', label: 'Years building' },
 ];
 
 export { SKILLS, SOCIALS, EMAIL };
