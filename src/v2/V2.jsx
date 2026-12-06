@@ -195,7 +195,15 @@ function Portal({ progress, loaded, onDone, onGone }) {
                 e.camZ = 12 - p * p * 2.2;
             }
             h.charge?.set(p);
-            if (p >= 1) { enter(); return; }
+            if (p >= 1) {
+                // iOS only lets sound start when a finger lifts: keep the ring full and go on release,
+                // so the drop lands with the transition instead of arriving late (or after a second tap)
+                h.full = h.full || now;
+                if (h.down && sound.locked() && now - h.full < 4000) { h.raf = requestAnimationFrame(loop); return; }
+                enter();
+                return;
+            }
+            h.full = 0;
             if (p > 0 || h.down) h.raf = requestAnimationFrame(loop);
             else { h.charge?.release(false); h.charge = null; }
         };
@@ -209,7 +217,8 @@ function Portal({ progress, loaded, onDone, onGone }) {
         if (!h.down) return;
         h.down = false;
         sound.resume();
-    }, []);
+        if (h.p >= 1 && !h.done) enter();
+    }, [enter]);
 
     useEffect(() => {
         const h = hold.current;
@@ -378,7 +387,7 @@ function Header({ menu, setMenu }) {
             </a>
             <p className="v2-head-mid">Nigeria <span className="v2-sep" /> <Clock /></p>
             <div className="v2-head-end">
-                <a className="v2-hire" data-magnetic {...navLink('/#contact', () => { setMenu(false); jump('contact'); })}>Start a project</a>
+                <a className="v2-hire" data-magnetic {...navLink('/#contact', () => { setMenu(false); jump('contact'); })}>Hire me</a>
                 <SoundToggle />
                 <button className="v2-menu-btn" data-magnetic onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-controls="v2-menu">
                     <span className="v2-menu-word"><span>Menu</span><span>Close</span></span>

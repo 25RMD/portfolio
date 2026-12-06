@@ -67,6 +67,8 @@ class Sound {
         if (this.ctx) return;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
+        // iOS: play through the silent switch, like a music app does
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older browsers */ }
         // every sound here lives below a few kilohertz, so a lower rate loses nothing you can hear
         // and halves the work the audio thread takes from the frames on a weak laptop
         let ctx;
@@ -164,7 +166,17 @@ class Sound {
         };
         document.addEventListener('visibilitychange', this.onVis);
         // a context made on a touch press only starts on the release
-        this.unlock = () => { if (this.ctx && !this.muted && !document.hidden) this.resume(); };
+        this.unlock = () => {
+            if (!this.ctx || this.muted || document.hidden) return;
+            this.resume();
+            // iOS only counts a sound that actually starts inside the gesture: a silent blip does
+            try {
+                const b = this.ctx.createBufferSource();
+                b.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+                b.connect(this.ctx.destination);
+                b.start(0);
+            } catch { /* nothing to unlock */ }
+        };
         // pointerdown first: the earliest gesture the browser will accept to wake the device
         ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.addEventListener(e, this.unlock, true));
     }
@@ -197,6 +209,11 @@ class Sound {
 
     resume() {
         if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    }
+
+    /** True while sound is wanted but the browser has not yet allowed it (iOS wants a finger lifted). */
+    locked() {
+        return !!this.ctx && !this.muted && this.ctx.state !== 'running';
     }
 
     setMuted(m) {
