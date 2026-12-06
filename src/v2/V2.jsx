@@ -244,7 +244,7 @@ function Portal({ progress, loaded, onDone, onGone }) {
                 <div className="v2-portal-meta" aria-hidden="true">
                     <p>Daniel Utho</p>
                     <p>Portfolio <em>MMXXVI</em></p>
-                    <p>Lagos, Nigeria</p>
+                    <p>Nigeria</p>
                 </div>
                 <div className="v2-portal-core">
                     <p className="v2-portal-count" aria-hidden="true"><span ref={num}>000</span></p>
@@ -383,7 +383,7 @@ function Header({ menu, setMenu }) {
             <a href="/" className="v2-logo" data-magnetic onClick={e => { e.preventDefault(); if (onHome) getLenis()?.scrollTo(0, { duration: 1.6 }); else go('/', { to: { key: 'portrait', place: 'hero' } }); }}>
                 Daniel Utho<sup>®</sup>
             </a>
-            <p className="v2-head-mid">Lagos, Nigeria <span className="v2-sep" /> <Clock /></p>
+            <p className="v2-head-mid">Nigeria <span className="v2-sep" /> <Clock /></p>
             <div className="v2-head-end">
                 <a className="v2-hire" data-magnetic {...navLink('/#contact', () => { setMenu(false); jump('contact'); })}>Start a project</a>
                 <SoundToggle />

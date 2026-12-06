@@ -7,8 +7,8 @@ import { useEffect } from 'react';
 export const SITE = 'https://danielutho.vercel.app';
 
 export const HOME = {
-    title: 'Daniel Utho — Software developer in Lagos · Web, mobile & WebGL',
-    description: 'Daniel Utho is a Lagos-based software developer building immersive websites, mobile apps and WebGL experiences. Six shipped projects, from agencies to Web3.',
+    title: 'Daniel Utho — Software developer in Nigeria · Web, mobile & WebGL',
+    description: 'Daniel Utho is a Nigeria-based software developer building immersive websites, mobile apps and WebGL experiences. Six shipped projects, from agencies to Web3.',
     path: '/',
     image: '/og.jpg',
 };

@@ -63,7 +63,7 @@ function Particles() {
     }, []);
     const N = director.engine?.N ?? 65536;
     if (day > 0.5) return <p className="v2-dim">Made of {N.toLocaleString('en-US')} particles, give or take</p>;
-    return <p className="v2-dim">Made of {N.toLocaleString('en-US')} particles. It&rsquo;s night in Lagos, so some are asleep</p>;
+    return <p className="v2-dim">Made of {N.toLocaleString('en-US')} particles. It&rsquo;s night in Nigeria, so some are asleep</p>;
 }
 
 export function Footer() {

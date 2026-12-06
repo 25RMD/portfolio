@@ -136,11 +136,11 @@ export default function HomeV2() {
             <section className="v2-about" id="about" data-matter="orb" data-place="orb">
                 <p className="v2-label" data-lines>About</p>
                 <p className="v2-manifesto" data-words data-depth="9">
-                    Websites and apps for a Lagos wellness centre, a West African NGO, a school platform and a dev agency, and two Web3 products built end to end.
+                    Websites and apps for a Nigerian wellness centre, a West African NGO, a school platform and a dev agency, and two Web3 products built end to end.
                 </p>
                 <div className="v2-about-cols">
                     <p data-lines>On the frontend I build what people touch: EE Wellness&rsquo;s booking site and app, the Tomsu Foundation&rsquo;s donor platform, Tracklearn&rsquo;s dashboard and learning app, and Black Lotus&rsquo;s own site.</p>
-                    <p data-lines>Full stack when the work calls for it: Platz tokenises land on Ethereum, and Precog reads Solana on-chain data to flag scams before traders buy in. Based in Lagos, working with anyone.</p>
+                    <p data-lines>Full stack when the work calls for it: Platz tokenises land on Ethereum, and Precog reads Solana on-chain data to flag scams before traders buy in. Based in Nigeria, working with anyone.</p>
                 </div>
             </section>
 
@@ -225,7 +225,7 @@ export default function HomeV2() {
             <section className="v2-contact" id="contact" data-matter="vortex" data-place="vortex">
                 <p className="v2-label" data-lines>Contact</p>
                 <h2 className="v2-contact-title" data-lines data-depth="12">Let&rsquo;s build <em>something</em> that moves.</h2>
-                <p className="v2-contact-sub" data-lines>Have a project in mind? I&rsquo;m available for freelance work and collaborations. It&rsquo;s <Clock /> in Lagos.</p>
+                <p className="v2-contact-sub" data-lines>Have a project in mind? I&rsquo;m available for freelance work and collaborations. It&rsquo;s <Clock /> in Nigeria.</p>
                 <MailLink />
             </section>
             <div className="v2-contact-more">

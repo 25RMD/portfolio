@@ -15,7 +15,7 @@ const PROJECTS = [
     title: 'EE Wellness',
     role: 'Frontend Developer',
     year: '2025',
-    description: 'EE Wellness is a wellness center located in Lagos dedicated to holistic health. I developed both their responsive website and mobile application, creating a seamless booking and information platform for clients.',
+    description: 'EE Wellness is a wellness center in Nigeria dedicated to holistic health. I developed both their responsive website and mobile application, creating a seamless booking and information platform for clients.',
     link: 'https://eewellnesshub.com',
     tags: ['Company', 'Website', 'Mobile App'],
     image: '/images/projects/eewellness.jpg',
