@@ -51,6 +51,7 @@ class Sound {
         this.onBell = null;     // the field throws sparks when a bell rings
         this.windLevel = 0;
         this.bins = null;
+        this.started = false;
     }
 
     // sounds may be scheduled while the context is still waking (touch devices wake it on release)
@@ -58,9 +59,12 @@ class Sound {
     subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
     emit() { this.listeners.forEach(f => f(this.muted)); }
 
-    /** Builds the graph. Has to run inside a click, tap or key press. */
-    start() {
-        if (this.ctx) { if (!this.muted) this.resume(); return; }
+    /**
+     * Builds the whole graph ahead of time, while the splash is loading, so the first press only has
+     * to wake it. A context made without a gesture sits suspended and costs nothing until then.
+     */
+    prepare() {
+        if (this.ctx) return;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         // every sound here lives below a few kilohertz, so a lower rate loses nothing you can hear
@@ -161,8 +165,16 @@ class Sound {
         document.addEventListener('visibilitychange', this.onVis);
         // a context made on a touch press only starts on the release
         this.unlock = () => { if (this.ctx && !this.muted && !document.hidden) this.resume(); };
-        ['pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.addEventListener(e, this.unlock, true));
-        this.applyMute(true);
+        // pointerdown first: the earliest gesture the browser will accept to wake the device
+        ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.addEventListener(e, this.unlock, true));
+    }
+
+    /** Has to run inside a click, tap or key press: wakes the graph and fades the sound in. */
+    start() {
+        this.prepare();
+        if (!this.ctx) return;
+        if (!this.started) { this.started = true; this.applyMute(true); }
+        else if (!this.muted) this.resume();
     }
 
     applyMute(first = false) {
@@ -190,7 +202,7 @@ class Sound {
     setMuted(m) {
         this.muted = m;
         try { localStorage.setItem('v2-sound', m ? 'off' : 'on'); } catch { /* private mode */ }
-        if (!m && !this.ctx) this.start();
+        if (!m) this.start();
         else this.applyMute();
         this.emit();
     }
@@ -201,7 +213,8 @@ class Sound {
 
     schedule() {
         const ctx = this.ctx;
-        if (!ctx || ctx.state !== 'running') return;
+        // the score only starts with the first press: until then the graph just waits, silent and idle
+        if (!ctx || !this.started || ctx.state !== 'running') return;
         const now = ctx.currentTime;
         if (this.nextChord < now) this.nextChord = now + 0.05;
         if (this.nextBell < now) this.nextBell = now + 0.3;
@@ -551,9 +564,10 @@ class Sound {
         clearInterval(this.timer);
         clearTimeout(this.suspendTimer);
         if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
-        if (this.unlock) ['pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.removeEventListener(e, this.unlock, true));
+        if (this.unlock) ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'].forEach(e => document.removeEventListener(e, this.unlock, true));
         this.ctx?.close().catch(() => {});
         this.ctx = null;
+        this.started = false;
     }
 }
 

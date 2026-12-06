@@ -472,7 +472,11 @@ export default function V2({ webgl = true }) {
             if (el && !el.disabled && !el.closest('.v2-portal')) sound.click();
         };
         window.addEventListener('pointerdown', down);
-        return () => { window.removeEventListener('pointerdown', down); sound.stop(); };
+        // build the audio graph while the splash loads (suspended until the first press), unless they chose silence
+        const idle = window.requestIdleCallback || (f => setTimeout(f, 200));
+        const cancelIdle = window.cancelIdleCallback || clearTimeout;
+        const warm = idle(() => { if (!sound.muted) sound.prepare(); }, { timeout: 1200 });
+        return () => { cancelIdle(warm); window.removeEventListener('pointerdown', down); sound.stop(); };
     }, []);
 
     // hold the page still while the portal is up
