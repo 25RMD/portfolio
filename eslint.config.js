@@ -26,4 +26,12 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    // The 3D scene mutates three.js objects inside the render loop by design (react-three-fiber).
+    files: ['src/experience/**/*.{js,jsx}'],
+    rules: {
+      'react-hooks/immutability': 'off',
+      'react-refresh/only-export-components': 'off',
+    },
+  },
 ])

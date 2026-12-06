@@ -1,0 +1,191 @@
+// Everything that keeps the place alive around the page: it drifts off to sleep when nobody is
+// there, it follows Lagos day and night, the type sits at its own depth, the pointer can hold a
+// gravity well, each project has its own key, and it answers when someone types hello.
+
+import { useEffect } from 'react';
+import gsap from 'gsap';
+import { director, resting } from './engine/director';
+import { sound } from './audio';
+import { lagosDaylight } from './ctx';
+import { WORKS } from './data';
+
+const IDLE_AFTER = 20000;
+// a key per project, in semitones from home's D
+const KEYS = [-2, 3, 5, -5, 2, 7];
+
+/** Sleep after a while with nobody there; any touch, key or scroll wakes it. */
+function useIdle(entered, menu) {
+    useEffect(() => {
+        if (!entered) return;
+        let last = performance.now();
+        let asleep = false;
+        let tw;
+        const sleep = () => {
+            if (asleep || menu || director.override || director.special) return;
+            asleep = true;
+            director.idleFrom = resting();
+            tw?.kill();
+            tw = gsap.to(director, { idle: 1, duration: 5, ease: 'power2.inOut' });
+            document.documentElement.classList.add('v2-idle');
+            sound.setIdle(true);
+        };
+        const wake = () => {
+            last = performance.now();
+            if (!asleep) return;
+            asleep = false;
+            tw?.kill();
+            tw = gsap.to(director, { idle: 0, duration: 1.8, ease: 'power3.out', onComplete: () => { director.idleFrom = null; } });
+            document.documentElement.classList.remove('v2-idle');
+            sound.setIdle(false);
+        };
+        const id = setInterval(() => { if (!document.hidden && performance.now() - last > IDLE_AFTER) sleep(); }, 1000);
+        const evs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+        evs.forEach(e => window.addEventListener(e, wake, { passive: true }));
+        return () => {
+            clearInterval(id);
+            evs.forEach(e => window.removeEventListener(e, wake));
+            tw?.kill();
+            director.idle = 0;
+            director.idleFrom = null;
+            document.documentElement.classList.remove('v2-idle');
+            sound.setIdle(false);
+        };
+    }, [entered, menu]);
+}
+
+/** Hold the mouse down on empty space: a gravity well. Let go: it throws everything back out. */
+function useWell(entered) {
+    useEffect(() => {
+        if (!entered || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        const html = document.documentElement;
+        let timer = 0, start = null, on = false, t0 = 0, charge = null, raf = 0;
+        const blocked = el => el.closest('a, button, input, textarea, select, label, [data-cursor], .v2-menu, .v2-portal, .v2-head');
+        const grow = () => {
+            const held = (performance.now() - t0) / 1000;
+            charge?.set(Math.min(1, held / 2.5) * 0.55);
+            raf = requestAnimationFrame(grow);
+        };
+        const down = e => {
+            if (e.pointerType !== 'mouse' || e.button !== 0 || !(e.target instanceof Element) || blocked(e.target)) return;
+            start = [e.clientX, e.clientY];
+            timer = setTimeout(() => {
+                if (!director.engine) return;
+                on = true;
+                t0 = performance.now();
+                window.getSelection()?.removeAllRanges();
+                html.classList.add('v2-well');
+                director.engine.well = 1;
+                charge = sound.charge();
+                grow();
+            }, 220);
+        };
+        const move = e => {
+            if (!start || on) return;
+            if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8) { clearTimeout(timer); start = null; }
+        };
+        const up = () => {
+            clearTimeout(timer);
+            start = null;
+            if (!on) return;
+            on = false;
+            cancelAnimationFrame(raf);
+            const amount = Math.min(1, (performance.now() - t0) / 2000);
+            const e = director.engine;
+            if (e) { e.well = 0; e.blast = 0.5 + amount * 1.5; e.burst(0.12 * amount); }
+            charge?.release(false);
+            charge = null;
+            sound.blast(amount);
+            html.classList.remove('v2-well');
+        };
+        window.addEventListener('pointerdown', down);
+        window.addEventListener('pointermove', move, { passive: true });
+        window.addEventListener('pointerup', up);
+        window.addEventListener('blur', up);
+        return () => {
+            up();
+            window.removeEventListener('pointerdown', down);
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('blur', up);
+        };
+    }, [entered]);
+}
+
+/** Type "hello" anywhere: the dust writes it back, and waves. */
+function useHello(entered) {
+    useEffect(() => {
+        if (!entered) return;
+        let buf = '';
+        let tl;
+        const key = e => {
+            const t = e.target;
+            if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+            if (t instanceof Element && t.closest('input, textarea, [contenteditable]')) return;
+            buf = (buf + e.key.toLowerCase()).slice(-5);
+            if (buf !== 'hello' || director.special || !director.engine?.has('hello')) return;
+            buf = '';
+            const sp = { key: 'hello', place: 'type', mix: 0 };
+            director.special = sp;
+            const engine = director.engine;
+            sound.hello();
+            tl = gsap.timeline({ onComplete: () => { director.special = null; } })
+                .to(sp, { mix: 1, duration: 1.6, ease: 'power3.inOut' })
+                .to(engine, { wave: 1, duration: 0.8, ease: 'power2.out' }, 1.1)
+                .to(engine, { wave: 0, duration: 1, ease: 'power2.in' }, 4.2)
+                .to(sp, { mix: 0, duration: 1.6, ease: 'power3.inOut' }, 4.6);
+        };
+        window.addEventListener('keydown', key);
+        return () => {
+            window.removeEventListener('keydown', key);
+            tl?.kill();
+            director.special = null;
+            if (director.engine) director.engine.wave = 0;
+        };
+    }, [entered]);
+}
+
+/** The type floats at its own depth: it slides against the pointer as the camera leans. */
+function useDepth(entered) {
+    useEffect(() => {
+        if (!entered || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        let raf, els = [], n = 0;
+        const loop = () => {
+            raf = requestAnimationFrame(loop);
+            const e = director.engine;
+            if (!e) return;
+            if (n++ % 45 === 0) els = Array.from(document.querySelectorAll('[data-depth]'));
+            const x = e.pointerSmooth.x * e.hover, y = e.pointerSmooth.y * e.hover;
+            for (const el of els) {
+                const d = +el.dataset.depth || 6;
+                el.style.translate = `${(-x * d).toFixed(2)}px ${(y * d).toFixed(2)}px`;
+            }
+        };
+        loop();
+        return () => {
+            cancelAnimationFrame(raf);
+            document.querySelectorAll('[data-depth]').forEach(el => { el.style.translate = ''; });
+        };
+    }, [entered]);
+}
+
+export function useLife({ entered, menu, pathname }) {
+    useIdle(entered, menu);
+    useWell(entered);
+    useHello(entered);
+    useDepth(entered);
+
+    // Lagos day and night
+    useEffect(() => {
+        const set = () => { if (director.engine) director.engine.day = lagosDaylight(); };
+        set();
+        const id = setInterval(set, 60000);
+        return () => clearInterval(id);
+    }, []);
+
+    // each project plays in its own key
+    useEffect(() => {
+        const m = pathname.match(/\/v2\/work\/([^/]+)/);
+        const i = m ? WORKS.findIndex(w => w.slug === m[1]) : -1;
+        sound.setScene(i >= 0 ? KEYS[i % KEYS.length] : 0);
+    }, [pathname]);
+}
