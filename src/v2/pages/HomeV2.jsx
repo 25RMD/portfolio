@@ -125,7 +125,7 @@ export default function HomeV2() {
                     <div className="v2-hero-foot">
                         <p data-in className="v2-scroll-cue"><span className="v2-cue-line" />Scroll</p>
                         <a className="v2-btn v2-btn-solid v2-hero-cta" data-in data-magnetic {...navLink('/#contact', () => jump('contact'))}>
-                            <span className="v2-live" aria-hidden="true" />Hire me <span className="v2-arrow">&rarr;</span>
+                            Hire me <span className="v2-arrow">&rarr;</span>
                         </a>
                         <p data-in className="v2-hero-hint">Move to stir the dust</p>
                     </div>
