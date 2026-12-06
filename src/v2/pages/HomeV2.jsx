@@ -8,6 +8,7 @@ import { director } from '../engine/director';
 import { getLenis } from '../../hooks/useLocomotiveScroll';
 import { MailLink, ContactForm, Footer, Clock } from './shared';
 import { useReveals } from '../reveals';
+import { navLink } from '../seo';
 import { sound } from '../audio';
 
 const N = WORKS.length;
@@ -63,7 +64,7 @@ export default function HomeV2() {
     useEffect(() => {
         if (!entered) return;
         const titles = gsap.utils.toArray('.v2-work-title', root.current);
-        const splits = titles.map(t => SplitText.create(t.querySelector('button'), { type: 'chars', mask: 'chars', charsClass: 'v2-char' }));
+        const splits = titles.map(t => SplitText.create(t.querySelector('a'), { type: 'chars', mask: 'chars', charsClass: 'v2-char' }));
         splits.forEach((s, i) => gsap.set(s.chars, { yPercent: i === activeRef.current ? 0 : 115 }));
         firstRun.current = true;
         return () => splits.forEach(s => s.revert());
@@ -113,7 +114,7 @@ export default function HomeV2() {
 
             {/* ---- about ---- */}
             <section className="v2-about" id="about" data-matter="orb" data-place="orb">
-                <p className="v2-label" data-lines>(01) About</p>
+                <p className="v2-label" data-lines>About</p>
                 <p className="v2-manifesto" data-words data-depth="9">
                     I build immersive digital experiences that bridge design and technology. Websites and mobile apps with a deep focus on WebGL, interaction and performance, made to feel alive.
                 </p>
@@ -125,7 +126,7 @@ export default function HomeV2() {
 
             {/* ---- work ---- */}
             <section className="v2-work-intro" id="work" data-matter="type-work" data-place="type" data-hold="0.36">
-                <p className="v2-label" data-lines>(02) Selected work, 2025 to 2026</p>
+                <p className="v2-label" data-lines>Selected work, 2025 to 2026</p>
                 {/* the heading is written in the dust itself; this copy is for screen readers */}
                 <h2 className="v2-sr">Selected work</h2>
                 <p className="v2-work-intro-foot v2-label" data-lines>Six projects <span className="v2-dim">/ Move through the letters</span></p>
@@ -140,7 +141,7 @@ export default function HomeV2() {
                     <div className="v2-work-titles" data-depth="12">
                         {WORKS.map((w, i) => (
                             <h3 key={w.slug} className={`v2-work-title${i === active ? ' is-on' : ''}`} data-i={i} style={{ '--len': w.title.length }}>
-                                <button onClick={() => open(i)} data-cursor="Open" tabIndex={i === active ? 0 : -1}>{w.title}</button>
+                                <a {...navLink(`/work/${w.slug}`, () => open(i))} data-cursor="Open" tabIndex={i === active ? 0 : -1}>{w.title}</a>
                             </h3>
                         ))}
                     </div>
@@ -151,14 +152,14 @@ export default function HomeV2() {
                                 <p className="v2-work-tags">{w.tags.join(' / ')}</p>
                                 <p className="v2-work-desc">{w.description}</p>
                                 <div className="v2-work-cta">
-                                    <button className="v2-btn" data-magnetic onClick={() => open(i)} tabIndex={i === active ? 0 : -1}>View case <span className="v2-arrow">&rarr;</span></button>
+                                    <a className="v2-btn" data-magnetic {...navLink(`/work/${w.slug}`, () => open(i))} tabIndex={i === active ? 0 : -1}>View case <span className="v2-arrow">&rarr;</span></a>
                                     <a className="v2-link" href={w.link} target="_blank" rel="noopener noreferrer" tabIndex={i === active ? 0 : -1}>{w.host} &#8599;</a>
                                 </div>
                             </div>
                         ))}
                     </div>
                     <button className="v2-work-hit" aria-label={`Open ${WORKS[active].title}`} data-cursor="View" onClick={() => open(active)} tabIndex={-1} />
-                    <img className="v2-work-fallback" src={WORKS[active].shot} alt="" />
+                    <img className="v2-work-fallback" src={WORKS[active].shot} alt={`${WORKS[active].title} website`} />
                     <ol className="v2-work-rail" aria-hidden="true">
                         {WORKS.map((w, i) => <li key={w.slug} className={i === active ? 'is-on' : ''}><span>{w.n}</span></li>)}
                     </ol>
@@ -170,7 +171,7 @@ export default function HomeV2() {
 
             {/* ---- capabilities ---- */}
             <section className="v2-skills" id="skills" data-matter="orbit" data-place="orbit">
-                <p className="v2-label" data-lines>(03) Capabilities</p>
+                <p className="v2-label" data-lines>Capabilities</p>
                 <h2 className="v2-big" data-lines data-depth="10">Tools I <em>think</em> in.</h2>
                 <div className="v2-skill-cols">
                     {SKILLS.map(g => (
@@ -203,7 +204,7 @@ export default function HomeV2() {
 
             {/* ---- contact ---- */}
             <section className="v2-contact" id="contact" data-matter="vortex" data-place="vortex">
-                <p className="v2-label" data-lines>(04) Contact</p>
+                <p className="v2-label" data-lines>Contact</p>
                 <h2 className="v2-contact-title" data-lines data-depth="12">Let&rsquo;s build <em>something</em> that moves.</h2>
                 <p className="v2-contact-sub" data-lines>Have a project in mind? I&rsquo;m available for freelance work and collaborations. It&rsquo;s <Clock /> in Lagos.</p>
                 <MailLink />

@@ -168,11 +168,48 @@ function useDepth(entered) {
     }, [entered]);
 }
 
+/**
+ * On a phone, tilting it is the pointer: the camera leans and the project worlds turn like a
+ * hologram. The rest angle follows however the phone is held, so only the movement counts.
+ * iOS asks first, and only from a tap: the first one is usually the portal.
+ */
+function useTilt() {
+    useEffect(() => {
+        if (typeof DeviceOrientationEvent === 'undefined' || !window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+        let base = null;
+        const clamp = v => Math.max(-1, Math.min(1, v));
+        const read = e => {
+            const eng = director.engine;
+            if (!eng || e.beta == null || e.gamma == null) return;
+            const ang = screen.orientation?.angle ?? 0;
+            let gx = e.gamma, gy = e.beta;
+            if (ang === 90) { gx = e.beta; gy = -e.gamma; } else if (ang === 270 || ang === -90) { gx = -e.beta; gy = e.gamma; }
+            if (!base) base = { x: gx, y: gy };
+            base.x += (gx - base.x) * 0.008;
+            base.y += (gy - base.y) * 0.008;
+            eng.pointer.set(clamp((gx - base.x) / 16), clamp(-(gy - base.y) / 16));
+        };
+        const listen = () => window.addEventListener('deviceorientation', read);
+        const ask = DeviceOrientationEvent.requestPermission;
+        if (typeof ask !== 'function') { listen(); return () => window.removeEventListener('deviceorientation', read); }
+        const once = () => {
+            window.removeEventListener('touchend', once);
+            ask.call(DeviceOrientationEvent).then(s => { if (s === 'granted') listen(); }).catch(() => {});
+        };
+        window.addEventListener('touchend', once);
+        return () => {
+            window.removeEventListener('touchend', once);
+            window.removeEventListener('deviceorientation', read);
+        };
+    }, []);
+}
+
 export function useLife({ entered, menu, pathname }) {
     useIdle(entered, menu);
     useWell(entered);
     useHello(entered);
     useDepth(entered);
+    useTilt();
 
     // Lagos day and night
     useEffect(() => {

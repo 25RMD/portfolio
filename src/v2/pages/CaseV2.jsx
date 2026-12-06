@@ -6,6 +6,7 @@ import { useV2 } from '../ctx';
 import { WORKS, workBySlug } from '../data';
 import { Footer } from './shared';
 import { useReveals } from '../reveals';
+import { useHead, clip, navLink, SITE } from '../seo';
 
 /** A fresh page per project, so every reveal runs again. */
 export default function CaseRoute() {
@@ -22,9 +23,30 @@ function CaseV2({ slug }) {
 
     useReveals(root, entered);
 
+    const known = workBySlug(slug);
+    useHead({
+        title: `${w.title} — ${w.role}, ${w.year} · Daniel Utho`,
+        description: clip(w.description),
+        path: `/work/${w.slug}`,
+        image: w.shot,
+        type: 'article',
+        noindex: !known,
+        data: {
+            '@context': 'https://schema.org',
+            '@type': 'CreativeWork',
+            name: w.title,
+            description: clip(w.description, 300),
+            url: `${SITE}/work/${w.slug}`,
+            image: SITE + w.shot,
+            dateCreated: w.year,
+            keywords: w.tags.join(', '),
+            sameAs: w.link,
+            creator: { '@type': 'Person', name: 'Daniel Utho', url: SITE },
+        },
+    });
+
     useEffect(() => {
         if (!entered) return;
-        document.title = `${w.title} · Daniel Utho`;
         const ctx = gsap.context(() => {
             const t = SplitText.create('.v2-case-title', { type: 'chars', mask: 'chars', charsClass: 'v2-ch' });
             gsap.from(t.chars, { yPercent: 115, duration: 1.5, ease: 'expo.out', stagger: 0.035, delay: 0.35 });
@@ -32,7 +54,7 @@ function CaseV2({ slug }) {
             gsap.to('.v2-case-hero-inner', { yPercent: -18, opacity: 0, ease: 'none', scrollTrigger: { trigger: '.v2-case-hero', start: 'top top', end: 'bottom top', scrub: true } });
             gsap.from('.v2-next-title .ln', { yPercent: 100, ease: 'none', scrollTrigger: { trigger: '.v2-case-next', start: 'top bottom', end: 'center center', scrub: true } });
         }, root);
-        return () => { ctx.revert(); document.title = 'Daniel Utho — Software developer'; };
+        return () => ctx.revert();
     }, [entered, w]);
 
     const openNext = () => go(`/work/${next.slug}`, { to: { key: next.slug, place: 'center' } });
@@ -41,7 +63,7 @@ function CaseV2({ slug }) {
         <article className="v2-case" ref={root}>
             <section className="v2-case-hero" data-matter={w.slug} data-place="center" data-hold="0.2">
                 <div className="v2-case-hero-inner">
-                    <button className="v2-back v2-link" data-in onClick={() => go('/', { to: { key: 'portrait', place: 'hero' }, hash: `.v2-work-stop[data-matter="${w.slug}"]` })}>&larr; All work</button>
+                    <a className="v2-back v2-link" data-in {...navLink('/', () => go('/', { to: { key: 'portrait', place: 'hero' }, hash: `.v2-work-stop[data-matter="${w.slug}"]` }))}>&larr; All work</a>
                     <p className="v2-case-n" data-in>{w.n} / 0{WORKS.length}</p>
                     <h1 data-depth="14" className="v2-case-title" style={{ '--len': w.title.length }}>{w.title}</h1>
                     <dl className="v2-case-meta">
@@ -81,10 +103,10 @@ function CaseV2({ slug }) {
             </section>
 
             <section className="v2-case-next" data-matter={next.slug} data-place="peek">
-                <p className="v2-label">Next project ({next.n})</p>
-                <button className="v2-next-title" onClick={openNext} data-cursor="Next" style={{ '--len': next.title.length }}>
+                <p className="v2-label">Next project</p>
+                <a className="v2-next-title" {...navLink(`/work/${next.slug}`, openNext)} data-cursor="Next" style={{ '--len': next.title.length }}>
                     <span className="ln">{next.title}</span>
-                </button>
+                </a>
                 <p className="v2-dim">{next.tags.join(' / ')}</p>
             </section>
             <Footer />

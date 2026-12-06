@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
@@ -7,6 +7,7 @@ import { Matter, gpuTier } from './engine/Matter';
 import { director, decide, resting } from './engine/director';
 import { imageShape, orbShape, orbitShape, vortexShape, portalShape, dustShape, textShape, starsShape, loadImage } from './engine/shapes';
 import { useLife } from './life';
+import { navLink } from './seo';
 import { sound } from './audio';
 import { getLenis } from '../hooks/useLocomotiveScroll';
 import { WORKS, SOCIALS, EMAIL } from './data';
@@ -17,6 +18,11 @@ import CaseV2 from './pages/CaseV2';
 import './v2.css';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
+
+ // Search engines and audit tools can't hold a button: they get the page straight away, same content.
+const IS_BOT = typeof navigator !== 'undefined' && /bot|crawl|spider|slurp|lighthouse|headless|prerender/i.test(navigator.userAgent);
+const START = IS_BOT ? { stage: 'live', intro: 1 } : { stage: 'portal', intro: 0 };
+Object.assign(director, START);
 
 const SERIF = 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap';
 
@@ -95,9 +101,8 @@ function useBoot(canvasRef, webgl) {
             dead = true;
             if (engine) { engine.destroy(); if (director.engine === engine) director.engine = null; }
             sound.onBell = null;
-            director.intro = 0;
             director.gather = 0;
-            director.stage = 'portal';
+            Object.assign(director, START);
         };
     }, [canvasRef, webgl]);
     return { progress, loaded };
@@ -383,7 +388,7 @@ function Menu({ open, close }) {
                 <ol className="v2-menu-main">
                     {[['Index', 'top'], ['Work', 'work'], ['About', 'about'], ['Capabilities', 'skills'], ['Contact', 'contact']].map(([l, id], i) => (
                         <li key={id} style={{ '--i': i }}>
-                            <button onClick={() => jump(id)} tabIndex={open ? 0 : -1}><span className="v2-menu-n">0{i + 1}</span><span className="v2-menu-l">{l}</span></button>
+                            <button onClick={() => jump(id)} tabIndex={open ? 0 : -1}><span className="v2-menu-l">{l}</span></button>
                         </li>
                     ))}
                 </ol>
@@ -392,9 +397,9 @@ function Menu({ open, close }) {
                     <ul className="v2-menu-works">
                         {WORKS.map(w => (
                             <li key={w.slug}>
-                                <button tabIndex={open ? 0 : -1} onClick={() => { close(); go(`/work/${w.slug}`, { to: { key: w.slug, place: 'center' } }); }}>
+                                <a tabIndex={open ? 0 : -1} {...navLink(`/work/${w.slug}`, () => { close(); go(`/work/${w.slug}`, { to: { key: w.slug, place: 'center' } }); })}>
                                     {w.title}<span>{w.year}</span>
-                                </button>
+                                </a>
                             </li>
                         ))}
                     </ul>
@@ -416,8 +421,8 @@ export default function V2({ webgl = true }) {
     const navigate = useNavigate();
     const location = useLocation();
     const { progress, loaded } = useBoot(canvasRef, webgl);
-    const [entered, setEntered] = useState(false);
-    const [portal, setPortal] = useState(true);
+    const [entered, setEntered] = useState(IS_BOT);
+    const [portal, setPortal] = useState(!IS_BOT);
     const [menu, setMenu] = useState(false);
     const busy = useRef(false);
     const onHome = location.pathname === '/';
@@ -528,7 +533,7 @@ export default function V2({ webgl = true }) {
                     <Routes>
                         <Route index element={<HomeV2 />} />
                         <Route path="work/:slug" element={<CaseV2 />} />
-                        <Route path="*" element={<HomeV2 />} />
+                        <Route path="*" element={<Navigate replace to="/" />} />
                     </Routes>
                 </main>
                 <p className="v2-idle-note" aria-hidden="true">Still here? Move to wake the dust</p>

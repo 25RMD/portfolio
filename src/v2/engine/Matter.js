@@ -179,7 +179,8 @@ export class Matter {
 
         const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false });
         r.setClearColor(0x000000, 1);
-        this.dpr = Math.min(window.devicePixelRatio || 1, tier.weak ? 1 : 1.75);
+        // phones get a little density back: their screens are small, so 1.5x costs less than a 1x laptop
+        this.dpr = Math.min(window.devicePixelRatio || 1, tier.phone ? 1.5 : tier.weak ? 1 : 1.75);
         r.setPixelRatio(this.dpr);
         this.renderer = r;
 
@@ -406,20 +407,26 @@ export class Matter {
     }
 
     resize() {
-        const w = window.innerWidth, h = window.innerHeight;
+        // the canvas is sized to the large viewport, so a phone's toolbar sliding in and out
+        // changes nothing here (no reallocation, no jump mid-scroll)
+        const c = this.renderer.domElement;
+        const w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
+        if (w === this.width && h === this.height) return;
         this.width = w; this.height = h;
         this.renderer.setSize(w, h, false);
         this.composer.setSize(w, h, false);
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
-        this.uniforms.uProj.value = (h * this.dpr) / (2 * Math.tan((FOV * Math.PI) / 360));
+        // grain follows the narrow side: on a tall phone the shapes are sized to the width, so
+        // points sized to the height would be coarse and crowd the type
+        this.uniforms.uProj.value = (Math.min(h, w * 1.3) * this.dpr) / (2 * Math.tan((FOV * Math.PI) / 360));
         this.uniforms.uAspect.value.set(w / h, 1);
         this.trailMat.uniforms.uAspect.value.set(w / h, 1);
     }
 
     onMove(e) {
-        const x = (e.clientX / window.innerWidth) * 2 - 1;
-        const y = -(e.clientY / window.innerHeight) * 2 + 1;
+        const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
+        const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
         this.touch = e.pointerType === 'touch';
         if (this.touch && e.pressure === 0 && e.buttons === 0) return;
         this.pointer.set(x, y);
@@ -428,8 +435,8 @@ export class Matter {
 
     onDown(e) {
         this.touch = e.pointerType === 'touch';
-        const x = (e.clientX / window.innerWidth) * 2 - 1;
-        const y = -(e.clientY / window.innerHeight) * 2 + 1;
+        const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
+        const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
         this.pointer.set(x, y);
         if (this.touch) this.pointerPrev.set(x, y);
         this.lastMove = performance.now();

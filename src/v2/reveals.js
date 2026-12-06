@@ -46,12 +46,22 @@ export function useReveals(root, entered) {
                     scrollTrigger: { trigger: node, start: 'top bottom', end: 'bottom top', scrub: true },
                 });
             });
+            // with a mouse the wordmark rises with the scroll, done at the very end of the page; on a
+            // phone the toolbar moves "the very end" so it may never be reached: there it rises on arrival
+            const scrubbed = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
             el.querySelectorAll('[data-wordmark]').forEach(node => {
                 const s = SplitText.create(node, { type: 'chars', mask: 'chars', charsClass: 'v2-ch' });
-                gsap.from(s.chars, {
-                    yPercent: 100, ease: 'none', stagger: 0.06,
-                    scrollTrigger: { trigger: node, start: 'top bottom', end: 'max', scrub: true }, // it bleeds off the page, so finish at the very end
-                });
+                if (scrubbed) {
+                    gsap.from(s.chars, {
+                        yPercent: 100, ease: 'none', stagger: 0.06,
+                        scrollTrigger: { trigger: node, start: 'top bottom', end: 'max', scrub: true },
+                    });
+                } else {
+                    gsap.from(s.chars, {
+                        yPercent: 100, duration: 1.4, ease: 'expo.out', stagger: 0.05,
+                        scrollTrigger: { trigger: node, start: 'top 96%', once: true },
+                    });
+                }
             });
         }, el);
         return () => ctx.revert();

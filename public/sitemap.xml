@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url><loc>https://danielutho.vercel.app/</loc><lastmod>2026-12-06</lastmod><priority>1.0</priority><image:image><image:loc>https://danielutho.vercel.app/images/color.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/black-lotus</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/blacklotus.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/ee-wellness</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/eewellness.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/tomsu-foundation</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/tomsu.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/tracklearn</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/tracklearn.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/platz</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/platz.jpg</image:loc></image:image></url>
+  <url><loc>https://danielutho.vercel.app/work/precog</loc><lastmod>2026-12-06</lastmod><priority>0.8</priority><image:image><image:loc>https://danielutho.vercel.app/images/v2/precog.jpg</image:loc></image:image></url>
+</urlset>
