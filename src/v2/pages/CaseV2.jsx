@@ -35,13 +35,13 @@ function CaseV2({ slug }) {
         return () => { ctx.revert(); document.title = 'Daniel Utho — Software developer'; };
     }, [entered, w]);
 
-    const openNext = () => go(`/v2/work/${next.slug}`, { to: { key: next.slug, place: 'center' } });
+    const openNext = () => go(`/work/${next.slug}`, { to: { key: next.slug, place: 'center' } });
 
     return (
         <article className="v2-case" ref={root}>
             <section className="v2-case-hero" data-matter={w.slug} data-place="center" data-hold="0.2">
                 <div className="v2-case-hero-inner">
-                    <button className="v2-back v2-link" data-in onClick={() => go('/v2', { to: { key: 'portrait', place: 'hero' }, hash: `.v2-work-stop[data-matter="${w.slug}"]` })}>&larr; All work</button>
+                    <button className="v2-back v2-link" data-in onClick={() => go('/', { to: { key: 'portrait', place: 'hero' }, hash: `.v2-work-stop[data-matter="${w.slug}"]` })}>&larr; All work</button>
                     <p className="v2-case-n" data-in>{w.n} / 0{WORKS.length}</p>
                     <h1 data-depth="14" className="v2-case-title" style={{ '--len': w.title.length }}>{w.title}</h1>
                     <dl className="v2-case-meta">

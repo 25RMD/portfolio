@@ -88,7 +88,7 @@ export default function HomeV2() {
         sound.ping(active);
     }, [active, entered]);
 
-    const open = i => go(`/v2/work/${WORKS[i].slug}`, { to: { key: WORKS[i].slug, place: 'center' } });
+    const open = i => go(`/work/${WORKS[i].slug}`, { to: { key: WORKS[i].slug, place: 'center' } });
 
     return (
         <div className="v2-home" ref={root}>

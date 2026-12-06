@@ -184,7 +184,7 @@ export function useLife({ entered, menu, pathname }) {
 
     // each project plays in its own key
     useEffect(() => {
-        const m = pathname.match(/\/v2\/work\/([^/]+)/);
+        const m = pathname.match(/^\/work\/([^/]+)/);
         const i = m ? WORKS.findIndex(w => w.slug === m[1]) : -1;
         sound.setScene(i >= 0 ? KEYS[i % KEYS.length] : 0);
     }, [pathname]);

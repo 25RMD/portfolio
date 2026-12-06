@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
@@ -353,7 +353,7 @@ function Header({ menu, setMenu }) {
     const { go, onHome } = useV2();
     return (
         <header className="v2-head">
-            <a href="/v2" className="v2-logo" data-magnetic onClick={e => { e.preventDefault(); if (onHome) getLenis()?.scrollTo(0, { duration: 1.6 }); else go('/v2', { to: { key: 'portrait', place: 'hero' } }); }}>
+            <a href="/" className="v2-logo" data-magnetic onClick={e => { e.preventDefault(); if (onHome) getLenis()?.scrollTo(0, { duration: 1.6 }); else go('/', { to: { key: 'portrait', place: 'hero' } }); }}>
                 Daniel Utho<sup>®</sup>
             </a>
             <p className="v2-head-mid">Software developer <span className="v2-sep" /> Lagos <Clock /></p>
@@ -375,7 +375,7 @@ function Menu({ open, close }) {
         if (onHome) {
             const el = document.getElementById(id);
             if (el) getLenis()?.scrollTo(el, { duration: 2.2, easing: t => 1 - Math.pow(1 - t, 4) });
-        } else go('/v2', { to: { key: 'portrait', place: 'hero' }, hash: id });
+        } else go('/', { to: { key: 'portrait', place: 'hero' }, hash: id });
     };
     return (
         <nav id="v2-menu" className={`v2-menu${open ? ' is-open' : ''}`} aria-hidden={!open}>
@@ -392,7 +392,7 @@ function Menu({ open, close }) {
                     <ul className="v2-menu-works">
                         {WORKS.map(w => (
                             <li key={w.slug}>
-                                <button tabIndex={open ? 0 : -1} onClick={() => { close(); go(`/v2/work/${w.slug}`, { to: { key: w.slug, place: 'center' } }); }}>
+                                <button tabIndex={open ? 0 : -1} onClick={() => { close(); go(`/work/${w.slug}`, { to: { key: w.slug, place: 'center' } }); }}>
                                     {w.title}<span>{w.year}</span>
                                 </button>
                             </li>
@@ -402,7 +402,6 @@ function Menu({ open, close }) {
                     <ul className="v2-menu-social">
                         {SOCIALS.map(s => <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>{s.label}</a></li>)}
                         <li><a href={`mailto:${EMAIL}`} tabIndex={open ? 0 : -1}>Email</a></li>
-                        <li><Link to="/" tabIndex={open ? 0 : -1}>v1 · The Walk</Link></li>
                     </ul>
                 </div>
             </div>
@@ -421,7 +420,7 @@ export default function V2({ webgl = true }) {
     const [portal, setPortal] = useState(true);
     const [menu, setMenu] = useState(false);
     const busy = useRef(false);
-    const onHome = /^\/v2\/?$/.test(location.pathname);
+    const onHome = location.pathname === '/';
     useLife({ entered, menu, pathname: location.pathname });
 
     useEffect(() => {
