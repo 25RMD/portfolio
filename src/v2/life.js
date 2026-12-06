@@ -148,16 +148,20 @@ function useHello(entered) {
 function useDepth(entered) {
     useEffect(() => {
         if (!entered || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-        let raf, els = [], n = 0;
+        let raf, els = [], n = 0, lx = NaN, ly = NaN;
         const loop = () => {
             raf = requestAnimationFrame(loop);
             const e = director.engine;
             if (!e) return;
-            if (n++ % 45 === 0) els = Array.from(document.querySelectorAll('[data-depth]'));
+            const fresh = n++ % 45 === 0;
+            if (fresh) els = Array.from(document.querySelectorAll('[data-depth]'));
             const x = e.pointerSmooth.x * e.hover, y = e.pointerSmooth.y * e.hover;
+            // a write only when the lean has moved a visible amount: a resting pointer costs nothing
+            if (!fresh && Math.abs(x - lx) < 0.004 && Math.abs(y - ly) < 0.004) return;
+            lx = x; ly = y;
             for (const el of els) {
                 const d = +el.dataset.depth || 6;
-                el.style.translate = `${(-x * d).toFixed(2)}px ${(y * d).toFixed(2)}px`;
+                el.style.translate = `${(-x * d).toFixed(1)}px ${(y * d).toFixed(1)}px`;
             }
         };
         loop();

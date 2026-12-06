@@ -1,3 +1,5 @@
+import { getLenis } from '../../hooks/useLocomotiveScroll';
+
 // Decides what the matter should be, every frame, from the page itself: any element with
 // data-matter="shape" data-place="where" is a stop. Between two stops the field morphs; around a
 // stop it holds still long enough to be looked at.
@@ -31,18 +33,48 @@ export function anchor(i) {
 
 const still = { oa: null, ob: null };
 
+// Where each stop sits in the document is measured only when the layout can have moved (a resize,
+// new elements, every so often), never in the middle of a frame: a rect read each frame forces the
+// browser to lay the page out again right after the scroll has been written.
+const cache = { els: null, n: 0, first: null, last: null, centers: [], height: 0, at: 0, dirty: true };
+if (typeof window !== 'undefined') {
+    const dirty = () => { cache.dirty = true; };
+    window.addEventListener('resize', dirty);
+    window.addEventListener('load', dirty);
+    document.fonts?.addEventListener?.('loadingdone', dirty);
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(dirty);
+        const watch = () => { if (document.body) ro.observe(document.body); else requestAnimationFrame(watch); };
+        watch();
+    }
+}
+
+function measure(els, y) {
+    cache.centers = Array.from(els, el => {
+        const r = el.getBoundingClientRect();
+        return { key: el.dataset.matter, place: el.dataset.place || 'fill', hold: parseFloat(el.dataset.hold || '0.3'), c: r.top + y + r.height / 2 };
+    });
+    cache.height = document.documentElement.scrollHeight;
+    cache.n = els.length; cache.first = els[0]; cache.last = els[els.length - 1];
+    cache.at = performance.now();
+    cache.dirty = false;
+}
+
+/** The current scroll position, as Lenis last wrote it: no need to ask the browser. */
+const scrollPos = () => { const v = getLenis()?.animatedScroll; return Number.isFinite(v) ? v : window.scrollY; };
+
 export function mapScroll() {
     const els = document.querySelectorAll('[data-matter]');
     if (!els.length) return { a: 'dust', pa: 'fill', b: 'dust', pb: 'fill', mix: 0, ia: 0, ib: 0 };
-    const y = window.scrollY;
+    const y = scrollPos();
     const vh = window.innerHeight;
-    const max = Math.max(0, document.documentElement.scrollHeight - vh);
+    if (cache.dirty || els.length !== cache.n || els[0] !== cache.first || els[els.length - 1] !== cache.last || performance.now() - cache.at > 1500) measure(els, y);
+    const max = Math.max(0, cache.height - vh);
     const stops = [];
-    for (const el of els) {
-        const r = el.getBoundingClientRect();
-        const at = Math.min(max, Math.max(0, r.top + y + r.height / 2 - vh / 2));
+    for (const m of cache.centers) {
+        const at = Math.min(max, Math.max(0, m.c - vh / 2));
         const prev = stops[stops.length - 1];
-        const s = { key: el.dataset.matter, place: el.dataset.place || 'fill', at, hold: parseFloat(el.dataset.hold || '0.3') };
+        const s = { key: m.key, place: m.place, at, hold: m.hold };
         if (prev && at - prev.at < 2) stops[stops.length - 1] = s; // clamped onto the same spot: the later one wins
         else stops.push(s);
     }

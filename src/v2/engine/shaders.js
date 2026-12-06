@@ -297,3 +297,29 @@ void main(){
   gl_FragColor = next;
 }
 `;
+
+// The sharp picture a held project resolves into: its grains switch on in a scattered order, a
+// little earlier near the middle, on the same grid as the dust it replaces.
+export const pictureVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.);
+}
+`;
+
+export const pictureFragment = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uReveal;
+uniform vec2 uGrid;
+varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  float h = hash(floor(vUv * uGrid));
+  float d = length(vUv - 0.5) * 0.3;
+  float a = smoothstep(h + d - 0.12, h + d, uReveal * 1.42 - 0.1);
+  vec2 e = smoothstep(vec2(0.), vec2(0.003), vUv) * smoothstep(vec2(0.), vec2(0.003), 1. - vUv);
+  a *= e.x * e.y;
+  gl_FragColor = vec4(texture2D(uMap, vUv).rgb * 0.97, a);
+}
+`;

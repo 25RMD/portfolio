@@ -11,7 +11,7 @@ import { navLink } from './seo';
 import { sound } from './audio';
 import { getLenis } from '../hooks/useLocomotiveScroll';
 import { WORKS, SOCIALS, EMAIL } from './data';
-import { V2Ctx, useV2 } from './ctx';
+import { V2Ctx, useV2, useJump } from './ctx';
 import { Clock } from './pages/shared';
 import HomeV2 from './pages/HomeV2';
 import CaseV2 from './pages/CaseV2';
@@ -75,6 +75,8 @@ function useBoot(canvasRef, webgl) {
                 }),
                 ...WORKS.map(w => loadImage(w.small).then(img => {
                     engine.addShape(w.slug, imageShape(img, N, { relief: 0.12, gain: 1.04, seed: w.slug.length * 13 }));
+                    // the sharp screenshot it resolves into, fetched after the field is up
+                    setTimeout(() => engine.addPicture(w.slug, w.shot), 2500);
                 })),
                 new Promise(res => setTimeout(() => {
                     engine.addShape('orb', orbShape(N));
@@ -298,7 +300,7 @@ function Cursor() {
         const html = document.documentElement;
         html.classList.add('v2-cursor-on');
         let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y, raf;
-        let mag = null;
+        let mag = null, magTo = null, magRect = null;
         let hotEl = null;
         const move = e => {
             x = e.clientX; y = e.clientY;
@@ -312,24 +314,42 @@ function Cursor() {
             const target = hot || link;
             if (target !== hotEl) { hotEl = target; if (target && !target.disabled) sound.tick(); }
             const m = el?.closest('[data-magnetic]');
-            if (m !== mag) { if (mag) gsap.to(mag, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1, 0.4)' }); mag = m; }
-            if (mag) {
+            if (m !== mag) {
+                if (mag) gsap.to(mag, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1, 0.4)', overwrite: true });
+                mag = m;
+                magRect = null;
+                // followed with two reusable tweens instead of a new tween on every move
+                magTo = mag ? { x: gsap.quickTo(mag, 'x', { duration: 0.4, ease: 'power3.out' }), y: gsap.quickTo(mag, 'y', { duration: 0.4, ease: 'power3.out' }) } : null;
+            }
+            if (mag && !magRect) {
+                // measured once on the way in (minus where it has already been pulled), and again after a scroll
                 const r = mag.getBoundingClientRect();
-                gsap.to(mag, { x: (x - r.left - r.width / 2) * 0.3, y: (y - r.top - r.height / 2) * 0.35, duration: 0.4, ease: 'power3.out' });
+                const gx = +gsap.getProperty(mag, 'x') || 0, gy = +gsap.getProperty(mag, 'y') || 0;
+                magRect = { cx: r.left - gx + r.width / 2, cy: r.top - gy + r.height / 2 };
+            }
+            if (mag && magTo) {
+                magTo.x((x - magRect.cx) * 0.3);
+                magTo.y((y - magRect.cy) * 0.35);
             }
         };
         const down = () => ring.current?.classList.add('is-down');
         const up = () => ring.current?.classList.remove('is-down');
         const leave = () => html.classList.add('v2-cursor-out');
         const enter = () => html.classList.remove('v2-cursor-out');
+        let px = NaN, py = NaN;
         const loop = () => {
-            rx += (x - rx) * 0.16; ry += (y - ry) * 0.16;
-            if (ring.current) ring.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
-            if (dot.current) dot.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
             raf = requestAnimationFrame(loop);
+            // resting: nothing to write
+            if (Math.abs(x - rx) < 0.05 && Math.abs(y - ry) < 0.05 && x === px && y === py) return;
+            rx += (x - rx) * 0.16; ry += (y - ry) * 0.16;
+            if (ring.current) ring.current.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+            if (dot.current && (x !== px || y !== py)) dot.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+            px = x; py = y;
         };
         loop();
+        const scrolled = () => { magRect = null; };
         window.addEventListener('pointermove', move, { passive: true });
+        window.addEventListener('scroll', scrolled, { passive: true });
         window.addEventListener('pointerdown', down);
         window.addEventListener('pointerup', up);
         document.addEventListener('mouseleave', leave);
@@ -338,6 +358,7 @@ function Cursor() {
             cancelAnimationFrame(raf);
             html.classList.remove('v2-cursor-on', 'v2-cursor-out');
             window.removeEventListener('pointermove', move);
+            window.removeEventListener('scroll', scrolled);
             window.removeEventListener('pointerdown', down);
             window.removeEventListener('pointerup', up);
             document.removeEventListener('mouseleave', leave);
@@ -356,13 +377,15 @@ function Cursor() {
 
 function Header({ menu, setMenu }) {
     const { go, onHome } = useV2();
+    const jump = useJump();
     return (
         <header className="v2-head">
             <a href="/" className="v2-logo" data-magnetic onClick={e => { e.preventDefault(); if (onHome) getLenis()?.scrollTo(0, { duration: 1.6 }); else go('/', { to: { key: 'portrait', place: 'hero' } }); }}>
                 Daniel Utho<sup>®</sup>
             </a>
-            <p className="v2-head-mid">Software developer <span className="v2-sep" /> Lagos <Clock /></p>
+            <p className="v2-head-mid">Lagos, Nigeria <span className="v2-sep" /> <Clock /></p>
             <div className="v2-head-end">
+                <a className="v2-hire" data-magnetic {...navLink('/#contact', () => { setMenu(false); jump('contact'); })}>Start a project</a>
                 <SoundToggle />
                 <button className="v2-menu-btn" data-magnetic onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-controls="v2-menu">
                     <span className="v2-menu-word"><span>Menu</span><span>Close</span></span>
@@ -374,14 +397,9 @@ function Header({ menu, setMenu }) {
 }
 
 function Menu({ open, close }) {
-    const { go, onHome } = useV2();
-    const jump = id => {
-        close();
-        if (onHome) {
-            const el = document.getElementById(id);
-            if (el) getLenis()?.scrollTo(el, { duration: 2.2, easing: t => 1 - Math.pow(1 - t, 4) });
-        } else go('/', { to: { key: 'portrait', place: 'hero' }, hash: id });
-    };
+    const { go } = useV2();
+    const glide = useJump();
+    const jump = id => { close(); glide(id); };
     return (
         <nav id="v2-menu" className={`v2-menu${open ? ' is-open' : ''}`} aria-hidden={!open}>
             <div className="v2-menu-inner">

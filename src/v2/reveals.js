@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import gsap from 'gsap';
 import { SplitText } from 'gsap/SplitText';
+import { calm } from './ctx';
 
 /** Scroll-driven reveals for everything marked in the page: lines, words, numbers, pictures, the wordmark. */
 export function useReveals(root, entered) {
     useEffect(() => {
-        if (!entered || !root.current) return;
+        if (!entered || !root.current || calm()) return;
         const el = root.current;
         const ctx = gsap.context(() => {
             el.querySelectorAll('[data-lines]').forEach(node => {

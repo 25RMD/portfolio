@@ -3,7 +3,7 @@ import {
     EffectComposer, RenderPass, EffectPass, BloomEffect, ChromaticAberrationEffect,
     NoiseEffect, VignetteEffect, BlendFunction,
 } from 'postprocessing';
-import { matterVertex, matterFragment, quadVertex, trailFragment, simVelFragment, simPosFragment, spaceVertex, spaceFragment } from './shaders';
+import { matterVertex, matterFragment, quadVertex, trailFragment, simVelFragment, simPosFragment, spaceVertex, spaceFragment, pictureVertex, pictureFragment } from './shaders';
 
 /*
  * Matter: one field of particles that is never cut, only reshaped. A shape is a pair of data
@@ -42,6 +42,7 @@ const tmpQ = new THREE.Quaternion();
 const tmpE = new THREE.Euler();
 const tmpV = new THREE.Vector3();
 const tmpS = new THREE.Vector3();
+const tmpM = new THREE.Matrix4();
 
 /** Where a shape sits for a given placement, viewport and time. Returns its matrix and size scale. */
 function place(out, where, shape, view, t, off) {
@@ -51,16 +52,16 @@ function place(out, where, shape, view, t, off) {
     let s = 1, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx, sy, sz;
     switch (where) {
         case 'hero': {
-            s = narrow ? Math.min(w * 1.3, h * 0.72 * A) : Math.min(h * 0.97 * A, w * 0.62);
+            s = narrow ? Math.min(w * 1.5, h * 0.8 * A) : Math.min(h * 0.97 * A, w * 0.62);
             y = -h / 2 + s / A / 2;
             x = narrow ? 0 : w * 0.02;
             ry = Math.sin(t * 0.25) * 0.04;
             break;
         }
         case 'right': {
-            s = narrow ? w * 0.92 : Math.min(w * 0.5, h * 0.74 * A);
+            s = narrow ? w * 0.96 : Math.min(w * 0.5, h * 0.74 * A);
             x = narrow ? 0 : w * 0.2;
-            y = narrow ? h * 0.18 : h * 0.02;
+            y = narrow ? h * 0.08 : h * 0.02;
             ry = narrow ? 0 : -0.12;
             rx = narrow ? 0 : 0.03;
             break;
@@ -92,8 +93,9 @@ function place(out, where, shape, view, t, off) {
         }
         case 'peek': {
             // the next project, waiting low on the page
-            s = narrow ? w * 0.9 : Math.min(w * 0.46, h * 0.6 * A);
-            y = -h * 0.08;
+            // low enough that the next title sits above it, not on it
+            s = narrow ? w * 0.9 : Math.min(w * 0.42, h * 0.56 * A);
+            y = narrow ? -h * 0.28 : -h * 0.36;
             z = -1.2;
             rx = -0.08;
             break;
@@ -183,6 +185,9 @@ export class Matter {
         this.dpr = Math.min(window.devicePixelRatio || 1, tier.phone ? 1.5 : tier.weak ? 1 : 1.75);
         r.setPixelRatio(this.dpr);
         this.renderer = r;
+        // the share of that ratio actually drawn: lowered while frames run long, given back when they don't
+        this.scale = 1;
+        this.perf = { sum: 0, n: 0, t: 0, slow: 0, fast: 0, wait: 5, before: 0, prev: 1, frozen: 0 };
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
@@ -296,11 +301,32 @@ export class Matter {
         composer.addPass(new EffectPass(this.camera, this.bloom, this.chroma, vignette, noise));
         this.composer = composer;
 
+        // the work itself: once a project's dust has settled, it resolves grain by grain into the
+        // real, sharp screenshot, held in exactly the same place; any movement turns it back to dust
+        this.pictures = new Map();
+        this.picMat = new THREE.ShaderMaterial({
+            vertexShader: pictureVertex,
+            fragmentShader: pictureFragment,
+            uniforms: { uMap: { value: null }, uReveal: { value: 0 }, uGrid: { value: new THREE.Vector2(256, 146) } },
+            transparent: true, depthTest: false, depthWrite: false,
+        });
+        this.picMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.picMat);
+        this.picMesh.matrixAutoUpdate = false;
+        this.picMesh.frustumCulled = false;
+        this.picMesh.visible = false;
+        this.picScene = new THREE.Scene();
+        this.picScene.add(this.picMesh);
+        this.reveal = 0;
+        this.settled = 0;
+        this.picKey = null;
+        this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
         this.resize = this.resize.bind(this);
+        this.onResize = () => this.resize();
         this.tick = this.tick.bind(this);
         this.onMove = this.onMove.bind(this);
         this.onDown = this.onDown.bind(this);
-        window.addEventListener('resize', this.resize);
+        window.addEventListener('resize', this.onResize);
         window.addEventListener('pointermove', this.onMove, { passive: true });
         window.addEventListener('pointerdown', this.onDown, { passive: true });
         this.resize();
@@ -395,6 +421,59 @@ export class Matter {
 
     has(key) { return this.shapes.has(key); }
 
+    /** The sharp picture a shape resolves into when it is held still. */
+    addPicture(key, src) {
+        if (this.dead) return;
+        new THREE.TextureLoader().load(src, tex => {
+            if (this.dead) { tex.dispose(); return; }
+            tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+            const shape = this.shapes.get(key);
+            const aspect = shape?.aspect || tex.image.width / tex.image.height;
+            const cols = Math.round(Math.sqrt(this.N * aspect * 1.02));
+            this.pictures.set(key, { tex, aspect, grid: [cols, Math.max(1, Math.round(cols / aspect))] });
+            this.renderer.initTexture(tex);
+        });
+    }
+
+    /** Which picture is held right now, and the matrix it is held by; null while anything moves. */
+    held() {
+        const T = this.target;
+        const places = { right: 1, center: 1 };
+        let slot = null;
+        if (T.mix <= 0.001) slot = 'A';
+        else if (T.mix >= 0.999) slot = 'B';
+        if (!slot) return null;
+        const key = slot === 'A' ? T.a : T.b, where = slot === 'A' ? T.pa : T.pb;
+        if (!places[where] || !this.pictures.has(key)) return null;
+        return { key, mat: this.uniforms['uMat' + slot].value };
+    }
+
+    drawPicture(dt) {
+        const h = this.held();
+        const still = h && Math.abs(this.uniforms.uVel.value) < 0.03 && this.scatter < 0.05 && this.well < 0.5;
+        // wait for the dust to land, then resolve; fall back to dust at once when anything stirs
+        this.settled = still && h.key === this.picKey ? this.settled + dt : 0;
+        if (h && h.key !== this.picKey && this.reveal < 0.02) this.picKey = h.key;
+        const want = still && h.key === this.picKey && this.settled > (this.calm ? 0 : 0.45) ? 1 : 0;
+        const k = want ? (this.calm ? 1 : dt * 1.1) : dt * 5;
+        this.reveal = Math.max(0, Math.min(1, this.reveal + (want ? k : -k)));
+        if (this.reveal <= 0 || !this.picKey) { this.picMesh.visible = false; return; }
+        const p = this.pictures.get(this.picKey);
+        if (h && h.key === this.picKey) {
+            this.picMesh.matrix.copy(h.mat).multiply(tmpM.makeScale(1, 1 / p.aspect, 1));
+            this.picMesh.matrixWorld.copy(this.picMesh.matrix);
+        }
+        this.picMat.uniforms.uMap.value = p.tex;
+        this.picMat.uniforms.uGrid.value.set(p.grid[0], p.grid[1]);
+        this.picMat.uniforms.uReveal.value = this.reveal;
+        this.picMesh.visible = true;
+        const r = this.renderer, ac = r.autoClear;
+        r.autoClear = false;
+        r.setRenderTarget(null);
+        r.render(this.picScene, this.camera);
+        r.autoClear = ac;
+    }
+
     view() {
         const h = 2 * Math.tan((FOV * Math.PI) / 360) * CAM_Z;
         return { w: h * this.camera.aspect, h, px: this.pointerSmooth.x * this.hover, py: this.pointerSmooth.y * this.hover };
@@ -404,27 +483,33 @@ export class Matter {
     warm() {
         for (const s of this.shapes.values()) { this.renderer.initTexture(s.pos); this.renderer.initTexture(s.col); }
         this.renderer.compile(this.scene, this.camera);
+        // the picture layer too, or the first project to settle stalls on its shader
+        this.picMesh.visible = true;
+        this.renderer.compile(this.picScene, this.camera);
+        this.picMesh.visible = false;
     }
 
-    resize() {
+    resize(force = false) {
         // the canvas is sized to the large viewport, so a phone's toolbar sliding in and out
         // changes nothing here (no reallocation, no jump mid-scroll)
         const c = this.renderer.domElement;
         const w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
-        if (w === this.width && h === this.height) return;
+        if (w === this.width && h === this.height && !force) return;
         this.width = w; this.height = h;
+        this.renderer.setPixelRatio(this.dpr * this.scale);
         this.renderer.setSize(w, h, false);
         this.composer.setSize(w, h, false);
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         // grain follows the narrow side: on a tall phone the shapes are sized to the width, so
         // points sized to the height would be coarse and crowd the type
-        this.uniforms.uProj.value = (Math.min(h, w * 1.3) * this.dpr) / (2 * Math.tan((FOV * Math.PI) / 360));
+        this.uniforms.uProj.value = (Math.min(h, w * 1.3) * this.dpr * this.scale) / (2 * Math.tan((FOV * Math.PI) / 360));
         this.uniforms.uAspect.value.set(w / h, 1);
         this.trailMat.uniforms.uAspect.value.set(w / h, 1);
     }
 
     onMove(e) {
+        if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
         const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
         const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
         this.touch = e.pointerType === 'touch';
@@ -434,6 +519,7 @@ export class Matter {
     }
 
     onDown(e) {
+        if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
         this.touch = e.pointerType === 'touch';
         const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
         const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
@@ -455,11 +541,52 @@ export class Matter {
         u['uShape' + slot].value.set(scale, s.spin, s.breath, s.bright);
     }
 
+    /**
+     * Holds 60 frames a second on weak graphics: a second at a time, if frames keep running long,
+     * draw fewer pixels; when they have run fast for a good while, give some back. A step down that
+     * changes nothing (the browser itself is capping the rate, as battery saver does) is undone, and
+     * the scale is left alone for a while.
+     */
+    adapt(ms) {
+        const p = this.perf;
+        if (document.hidden || ms > 250) { p.sum = 0; p.n = 0; p.t = 0; return; }
+        p.sum += ms; p.n++; p.t += ms;
+        if (p.t < 1000) return;
+        const mean = p.sum / p.n;
+        p.sum = 0; p.n = 0; p.t = 0;
+        if (p.frozen > 0) { p.frozen--; return; }
+        if (p.wait > 0) { p.wait--; return; }
+        if (p.before) {
+            const helped = mean < p.before * 0.9;
+            p.before = 0;
+            if (!helped) { this.setScale(p.prev); p.frozen = 30; return; }
+        }
+        p.slow = mean > 19 ? p.slow + 1 : 0;
+        p.fast = mean < 17.4 ? p.fast + 1 : 0;
+        if (p.slow >= 2 && this.scale > 0.62) {
+            p.prev = this.scale; p.before = mean;
+            this.setScale(Math.max(0.6, this.scale - 0.14));
+            p.slow = 0; p.wait = 1;
+        } else if (p.fast >= 8 && this.scale < 1) {
+            this.setScale(Math.min(1, this.scale + 0.1));
+            p.fast = 0; p.wait = 1;
+        }
+    }
+
+    setScale(s) {
+        if (Math.abs(s - this.scale) < 0.001) return;
+        this.scale = s;
+        this.resize(true);
+    }
+
     tick(now) {
         this.raf = requestAnimationFrame(this.tick);
+        this.adapt(now - this.last);
         const dt = Math.min(0.05, (now - this.last) / 1000);
         this.last = now;
-        this.time += dt;
+        // asked for less motion: the field keeps its shape but barely drifts
+        const pace = this.calm ? 0.25 : 1;
+        this.time += dt * pace;
         this.onFrame?.(dt, this);
 
         const u = this.uniforms;
@@ -486,7 +613,7 @@ export class Matter {
         this.apply('B', T.b, T.pb, view, T.ob);
         u.uMix.value = T.mix;
         u.uTime.value = this.time;
-        this.spinPhase += dt * this.spinBoost;
+        this.spinPhase += dt * this.spinBoost * pace;
         u.uSpin.value = this.spinPhase;
 
         const tm = this.trailMat.uniforms;
@@ -542,11 +669,16 @@ export class Matter {
         this.space.z -= dt * 0.25; // never quite still
 
         this.composer.render(dt);
+        this.drawPicture(dt);
     }
 
     destroy() {
+        this.dead = true;
         cancelAnimationFrame(this.raf);
-        window.removeEventListener('resize', this.resize);
+        for (const p of this.pictures.values()) p.tex.dispose();
+        this.picMesh.geometry.dispose();
+        this.picMat.dispose();
+        window.removeEventListener('resize', this.onResize);
         window.removeEventListener('pointermove', this.onMove);
         window.removeEventListener('pointerdown', this.onDown);
         for (const s of this.shapes.values()) { s.pos.dispose(); s.col.dispose(); }

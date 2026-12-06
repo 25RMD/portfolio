@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
-import { useV2 } from '../ctx';
+import { useV2, useJump, calm } from '../ctx';
 import { WORKS, SKILLS, STATS, SOCIALS, EMAIL } from '../data';
 import { director } from '../engine/director';
 import { getLenis } from '../../hooks/useLocomotiveScroll';
@@ -15,6 +15,7 @@ const N = WORKS.length;
 
 export default function HomeV2() {
     const { entered, go } = useV2();
+    const jump = useJump();
     const root = useRef(null);
     const [active, setActive] = useState(0);
     const activeRef = useRef(0);
@@ -25,21 +26,23 @@ export default function HomeV2() {
     useEffect(() => {
         if (!entered) return;
         const ctx = gsap.context(() => {
-            const name = SplitText.create('.v2-hero-name .ln', { type: 'chars', mask: 'chars', charsClass: 'v2-ch' });
-            gsap.from(name.chars, { yPercent: 115, duration: 1.6, ease: 'expo.out', stagger: 0.045, delay: 0.55 });
-            gsap.from('.v2-hero [data-in]', { y: 24, opacity: 0, duration: 1.2, ease: 'power3.out', stagger: 0.08, delay: 1.1 });
-            gsap.to('.v2-hero-name .l1', { xPercent: -14, ease: 'none', scrollTrigger: { trigger: '.v2-hero', start: 'top top', end: 'bottom top', scrub: true } });
-            gsap.to('.v2-hero-name .l2', { xPercent: 14, ease: 'none', scrollTrigger: { trigger: '.v2-hero', start: 'top top', end: 'bottom top', scrub: true } });
+            if (!calm()) {
+                const name = SplitText.create('.v2-hero-name .ln', { type: 'chars', mask: 'chars', charsClass: 'v2-ch' });
+                gsap.from(name.chars, { yPercent: 115, duration: 1.6, ease: 'expo.out', stagger: 0.045, delay: 0.55 });
+                gsap.from('.v2-hero [data-in]', { y: 24, opacity: 0, duration: 1.2, ease: 'power3.out', stagger: 0.08, delay: 1.1 });
+                gsap.to('.v2-hero-name .l1', { xPercent: -14, ease: 'none', scrollTrigger: { trigger: '.v2-hero', start: 'top top', end: 'bottom top', scrub: true } });
+                gsap.to('.v2-hero-name .l2', { xPercent: 14, ease: 'none', scrollTrigger: { trigger: '.v2-hero', start: 'top top', end: 'bottom top', scrub: true } });
+            }
             gsap.to('.v2-hero-inner', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '.v2-hero', start: '30% top', end: '90% top', scrub: true } });
 
             // work: which project the field is holding
             ScrollTrigger.create({
-                trigger: '.v2-work',
-                start: 'top top',
-                end: 'bottom bottom',
+                trigger: '.v2-work-stop:first-child',
+                start: 'center center',
+                endTrigger: '.v2-work-stop:last-child',
+                end: 'center center',
                 onUpdate: self => {
                     const i = Math.max(0, Math.min(N - 1, Math.round(self.progress * (N - 1))));
-                    root.current?.style.setProperty('--wp', self.progress);
                     if (i !== activeRef.current) { activeRef.current = i; setActive(i); }
                 },
             });
@@ -48,9 +51,19 @@ export default function HomeV2() {
             const rows = gsap.utils.toArray('.v2-marquee-row');
             const loops = rows.map((row, i) => gsap.to(row, { xPercent: i % 2 ? 50 : -50, repeat: -1, duration: 38 + i * 6, ease: 'none' }));
             if (rows.length) {
+                // only while it is on screen: off it, the rows stop costing a frame
+                let shown = false, speed = 1;
+                loops.forEach(l => l.pause());
+                ScrollTrigger.create({
+                    trigger: '.v2-marquee', start: 'top bottom', end: 'bottom top',
+                    onToggle: self => { shown = self.isActive; loops.forEach(l => (shown ? l.resume() : l.pause())); },
+                });
                 const kick = () => {
-                    const v = Math.abs(getLenis()?.velocity || 0);
-                    loops.forEach(l => l.timeScale(1 + Math.min(8, v * 0.18)));
+                    if (!shown) return;
+                    const next = 1 + Math.min(8, Math.abs(getLenis()?.velocity || 0) * 0.18);
+                    if (Math.abs(next - speed) < 0.01) return;
+                    speed = next;
+                    loops.forEach(l => l.timeScale(speed));
                 };
                 gsap.ticker.add(kick);
                 return () => gsap.ticker.remove(kick);
@@ -83,8 +96,13 @@ export default function HomeV2() {
         gsap.utils.toArray('.v2-work-title', root.current).forEach((t, i) => {
             if (i !== from && i !== active) gsap.set(t.querySelectorAll('.v2-char'), { yPercent: 115 });
         });
-        if (out) gsap.to(out, { yPercent: -115 * dir, duration: 0.55, ease: 'power3.in', stagger: 0.012 });
-        if (inn) gsap.fromTo(inn, { yPercent: 115 * dir }, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.022, delay: 0.25 });
+        if (calm()) {
+            if (out) gsap.set(out, { yPercent: -115 });
+            if (inn) gsap.set(inn, { yPercent: 0 });
+        } else {
+            if (out) gsap.to(out, { yPercent: -115 * dir, duration: 0.55, ease: 'power3.in', stagger: 0.012 });
+            if (inn) gsap.fromTo(inn, { yPercent: 115 * dir }, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.022, delay: 0.25 });
+        }
         director.engine?.burst(0.08);
         sound.ping(active);
     }, [active, entered]);
@@ -106,7 +124,9 @@ export default function HomeV2() {
                     </h1>
                     <div className="v2-hero-foot">
                         <p data-in className="v2-scroll-cue"><span className="v2-cue-line" />Scroll</p>
-                        <p data-in>Available for freelance <span className="v2-dot" /> 2026</p>
+                        <a className="v2-btn v2-btn-solid v2-hero-cta" data-in data-magnetic {...navLink('/#contact', () => jump('contact'))}>
+                            <span className="v2-live" aria-hidden="true" />Available for work <span className="v2-dim-ink">/</span> Start a project <span className="v2-arrow">&rarr;</span>
+                        </a>
                         <p data-in className="v2-hero-hint">Move to stir the dust</p>
                     </div>
                 </div>
@@ -116,11 +136,11 @@ export default function HomeV2() {
             <section className="v2-about" id="about" data-matter="orb" data-place="orb">
                 <p className="v2-label" data-lines>About</p>
                 <p className="v2-manifesto" data-words data-depth="9">
-                    I build immersive digital experiences that bridge design and technology. Websites and mobile apps with a deep focus on WebGL, interaction and performance, made to feel alive.
+                    Websites and apps for a Lagos wellness centre, a West African NGO, a school platform and a dev agency, and two Web3 products built end to end.
                 </p>
                 <div className="v2-about-cols">
-                    <p data-lines>My approach combines technical precision with artistic sensibility. Whether it&rsquo;s a high-performance marketing site or a complex mobile application, every interaction is meaningful and every pixel is polished.</p>
-                    <p data-lines>Based in Lagos, working everywhere. Agencies, wellness, NGOs, education, real estate and crypto: six products shipped, each built to be used and remembered.</p>
+                    <p data-lines>On the frontend I build what people touch: EE Wellness&rsquo;s booking site and app, the Tomsu Foundation&rsquo;s donor platform, Tracklearn&rsquo;s dashboard and learning app, and Black Lotus&rsquo;s own site.</p>
+                    <p data-lines>Full stack when the work calls for it: Platz tokenises land on Ethereum, and Precog reads Solana on-chain data to flag scams before traders buy in. Based in Lagos, working with anyone.</p>
                 </div>
             </section>
 
@@ -148,8 +168,7 @@ export default function HomeV2() {
                     <div className="v2-work-info">
                         {WORKS.map((w, i) => (
                             <div key={w.slug} className={`v2-work-card${i === active ? ' is-on' : ''}`} aria-hidden={i !== active}>
-                                <p className="v2-work-meta"><span>{w.role}</span><span>{w.year}</span></p>
-                                <p className="v2-work-tags">{w.tags.join(' / ')}</p>
+                                <p className="v2-work-meta"><span>{w.role}, {w.year}</span><span className="v2-dim">{w.tags.join(' / ')}</span></p>
                                 <p className="v2-work-desc">{w.description}</p>
                                 <div className="v2-work-cta">
                                     <a className="v2-btn" data-magnetic {...navLink(`/work/${w.slug}`, () => open(i))} tabIndex={i === active ? 0 : -1}>View case <span className="v2-arrow">&rarr;</span></a>
@@ -161,7 +180,7 @@ export default function HomeV2() {
                     <button className="v2-work-hit" aria-label={`Open ${WORKS[active].title}`} data-cursor="View" onClick={() => open(active)} tabIndex={-1} />
                     <img className="v2-work-fallback" src={WORKS[active].shot} alt={`${WORKS[active].title} website`} />
                     <ol className="v2-work-rail" aria-hidden="true">
-                        {WORKS.map((w, i) => <li key={w.slug} className={i === active ? 'is-on' : ''}><span>{w.n}</span></li>)}
+                        {WORKS.map((w, i) => <li key={w.slug} className={i === active ? 'is-on' : ''} />)}
                     </ol>
                 </div>
                 <div className="v2-work-stops" aria-hidden="true">
@@ -177,7 +196,7 @@ export default function HomeV2() {
                     {SKILLS.map(g => (
                         <div key={g.category}>
                             <p className="v2-label">{g.category}</p>
-                            <ul>{g.items.map((s, i) => <li key={s} data-lines><span>0{i + 1}</span>{s}</li>)}</ul>
+                            <ul>{g.items.map(s => <li key={s} data-lines>{s}</li>)}</ul>
                         </div>
                     ))}
                 </div>
@@ -188,7 +207,7 @@ export default function HomeV2() {
                 </dl>
             </section>
 
-            <div className="v2-marquee" aria-hidden="true">
+            <div className="v2-marquee" aria-hidden="true" data-matter="stars" data-place="sky" data-hold="0.25">
                 {[0, 1].map(r => (
                     <div key={r} className="v2-marquee-row">
                         {[0, 1].map(k => (

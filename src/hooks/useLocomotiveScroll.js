@@ -16,7 +16,8 @@ export default function useLenis() {
   useEffect(() => {
     const lenis = new Lenis({
       lerp: 0.08,
-      smoothWheel: true,
+      // asked for less motion: the wheel scrolls the page directly
+      smoothWheel: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       wheelMultiplier: 0.8,
     });
     _instance = lenis;

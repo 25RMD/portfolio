@@ -1,6 +1,6 @@
 // Everything you hear is synthesised here, live: no files to download.
-// A slow ambient score (pads, a sub drone, scattered bells), a wind that follows the matter,
-// and the interface sounds. Nothing plays until the visitor chooses to enter with sound.
+// A slow ambient score (pads, a sub drone, scattered soft bells), a wind that follows the matter,
+// and the interface sounds, all of them low: thuds, pulses and sub drops. Nothing plays until the visitor chooses to enter with sound.
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -11,8 +11,10 @@ const CHORDS = [
     [43, 50, 54, 57, 61],
     [45, 52, 57, 59, 64],
 ];
-// D major pentatonic, high: the bells
-const BELLS = [74, 76, 78, 81, 83, 86, 88, 90];
+// D major pentatonic, mid: the score's soft bells, warm rather than glassy
+const BELLS = [62, 64, 66, 69, 71, 74, 76, 78];
+// D major pentatonic, low: each project's pulse
+const LOWS = [38, 40, 42, 45, 47, 50];
 const CHORD_EVERY = 9;
 const CHORD_LENGTH = 11;
 
@@ -61,7 +63,10 @@ class Sound {
         if (this.ctx) { if (!this.muted) this.resume(); return; }
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        const ctx = new AC();
+        // every sound here lives below a few kilohertz, so a lower rate loses nothing you can hear
+        // and halves the work the audio thread takes from the frames on a weak laptop
+        let ctx;
+        try { ctx = new AC({ sampleRate: 24000, latencyHint: 'balanced' }); } catch { ctx = new AC(); }
         this.ctx = ctx;
 
         const comp = ctx.createDynamicsCompressor();
@@ -79,7 +84,7 @@ class Sound {
         comp.connect(this.analyser);
 
         this.verb = ctx.createConvolver();
-        this.verb.buffer = impulse(ctx, 5, 2.6);
+        this.verb.buffer = impulse(ctx, 3.4, 2.1);
         const wet = ctx.createGain();
         wet.gain.value = 0.55;
         this.verb.connect(wet);
@@ -249,22 +254,26 @@ class Sound {
         sub.stop(end + 0.1);
     }
 
-    /** A small FM bell: bright strike, long glassy tail. */
+    /** A soft FM bell: a rounded strike through a low-pass, long warm tail. */
     bell(f, t, vol, dest) {
         const ctx = this.ctx;
         const car = ctx.createOscillator();
         car.frequency.value = f;
         const mod = ctx.createOscillator();
-        mod.frequency.value = f * 3.5;
+        mod.frequency.value = f * 2;
         const depth = ctx.createGain();
-        depth.gain.setValueAtTime(f * 1.2, t);
-        depth.gain.exponentialRampToValueAtTime(1, t + 1.6);
+        depth.gain.setValueAtTime(f * 0.5, t);
+        depth.gain.exponentialRampToValueAtTime(1, t + 1.2);
         mod.connect(depth);
         depth.connect(car.frequency);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.5;
         const g = ctx.createGain();
         g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(vol, t + 0.006);
+        g.gain.linearRampToValueAtTime(vol, t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+        car.connect(lp);
+        lp.connect(g);
         let out = g;
         if (ctx.createStereoPanner) {
             const p = ctx.createStereoPanner();
@@ -272,7 +281,6 @@ class Sound {
             g.connect(p);
             out = p;
         }
-        car.connect(g);
         out.connect(dest || this.sfx);
         car.start(t); mod.start(t);
         car.stop(t + 3.4); mod.stop(t + 3.4);
@@ -296,18 +304,43 @@ class Sound {
         src.stop(t + dur + 0.05);
     }
 
-    tone(t, { type = 'sine', from, to, dur, vol, attack = 0.004, dest }) {
+    /**
+     * A bass voice: a sine for the weight, and a triangle an octave up under a low-pass so the
+     * note still reads on laptop and phone speakers that cannot play the fundamental.
+     */
+    bass(t, { from, to, dur, vol, attack = 0.006, cut = 240, dest }) {
         const ctx = this.ctx;
-        const o = ctx.createOscillator();
-        o.type = type;
-        o.frequency.setValueAtTime(from, t);
-        if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(vol, t + attack);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g); g.connect(dest || this.sfx);
-        o.start(t); o.stop(t + dur + 0.05);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.Q.value = 0.7;
+        lp.frequency.setValueAtTime(cut, t);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(60, cut * 0.4), t + dur);
+        const sub = ctx.createOscillator();
+        sub.type = 'sine';
+        const body = ctx.createOscillator();
+        body.type = 'triangle';
+        const bodyGain = ctx.createGain();
+        bodyGain.gain.value = 0.35;
+        sub.frequency.setValueAtTime(from, t);
+        body.frequency.setValueAtTime(from * 2, t);
+        if (to) {
+            sub.frequency.exponentialRampToValueAtTime(to, t + dur);
+            body.frequency.exponentialRampToValueAtTime(to * 2, t + dur);
+        }
+        sub.connect(g);
+        body.connect(bodyGain); bodyGain.connect(lp); lp.connect(g);
+        g.connect(dest || this.sfx);
+        sub.start(t); body.start(t);
+        sub.stop(t + dur + 0.05); body.stop(t + dur + 0.05);
+    }
+
+    /** A low pulse: a short pitch drop that settles onto the note, like a felt mallet on a drum. */
+    pulse(f, t, vol, dur = 1.6, dest) {
+        this.bass(t, { from: f * 1.9, to: f, dur: 0.09, vol: vol * 0.8, attack: 0.003, cut: 420, dest });
+        this.bass(t + 0.02, { from: f, to: f * 0.97, dur, vol, attack: 0.02, cut: 300, dest });
     }
 
     /** Tell the field about a bell at audio time t (it throws sparks). */
@@ -350,51 +383,54 @@ class Sound {
 
     // ---- the interface ----------------------------------------------------------------
 
-    /** Pointer finds something it can press. */
+    /** Pointer finds something it can press: a muted knock, felt more than heard. */
     tick() {
         if (!this.on) return;
         const now = performance.now();
         if (now - this.lastTick < 45) return;
         this.lastTick = now;
-        const f = 2300 + Math.random() * 500;
-        this.tone(this.ctx.currentTime, { from: f, to: f * 0.7, dur: 0.06, vol: 0.03, attack: 0.002 });
+        const f = 92 + Math.random() * 14;
+        this.bass(this.ctx.currentTime, { from: f * 1.6, to: f, dur: 0.09, vol: 0.07, attack: 0.002, cut: 380 });
     }
 
+    /** A press: a low thud with a soft felt edge, no click on top. */
     click() {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.tone(t, { from: 190, to: 52, dur: 0.2, vol: 0.2 });
-        this.noiseBurst(t, 0.03, { type: 'highpass', from: 3500, to: 5000, vol: 0.05, peak: 0.1 });
+        this.bass(t, { from: 120, to: 38, dur: 0.32, vol: 0.34, attack: 0.003, cut: 320 });
+        this.noiseBurst(t, 0.06, { type: 'lowpass', from: 900, to: 240, q: 0.5, vol: 0.06, peak: 0.08 });
     }
 
-    /** The field carrying a picture from one page to the next. */
+    /** The field carrying a picture from one page to the next: a low rush and a rising swell. */
     whoosh(dur = 1.5) {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.noiseBurst(t, dur, { from: 220, to: 2600, q: 1.3, vol: 0.3, peak: 0.55 });
-        this.tone(t, { from: 48, to: 96, dur, vol: 0.12, attack: dur * 0.5 });
+        this.noiseBurst(t, dur, { type: 'lowpass', from: 180, to: 1100, q: 0.9, vol: 0.28, peak: 0.55 });
+        this.bass(t, { from: 34, to: 62, dur, vol: 0.22, attack: dur * 0.5, cut: 200 });
         this.activity += 1;
     }
 
     swish(open) {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.noiseBurst(t, 0.5, { from: open ? 700 : 5200, to: open ? 5200 : 700, q: 0.8, vol: 0.11, peak: 0.4 });
+        this.noiseBurst(t, 0.5, { type: 'lowpass', from: open ? 260 : 1500, to: open ? 1500 : 260, q: 0.8, vol: 0.14, peak: 0.4 });
+        this.bass(t, { from: open ? 46 : 70, to: open ? 70 : 46, dur: 0.5, vol: 0.1, attack: 0.15, cut: 220 });
     }
 
-    /** A different note for every project. */
+    /** A different low note for every project. */
     ping(i) {
         if (!this.on) return;
-        this.bell(midi(BELLS[i % BELLS.length] + this.transpose), this.ctx.currentTime, 0.08);
+        this.pulse(midi(LOWS[i % LOWS.length] + this.transpose), this.ctx.currentTime, 0.3);
         this.flash(this.ctx.currentTime, 0.5);
         this.activity += 0.6;
     }
 
+    /** Copied: two low pulses, a fifth apart. */
     chime() {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.bell(midi(86), t, 0.07);
-        this.bell(midi(90), t + 0.12, 0.06);
+        this.pulse(midi(38), t, 0.26, 1.1);
+        this.pulse(midi(45), t + 0.14, 0.22, 1.3);
     }
 
     /** The portal charging while the visitor holds. Returns { set(p), release(entered) }. */
@@ -405,8 +441,9 @@ class Sound {
         const g = ctx.createGain();
         g.gain.value = 0;
         const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass'; lp.frequency.value = 180; lp.Q.value = 6;
-        const oscs = [55, 55.6, 110.3].map((f, i) => {
+        lp.type = 'lowpass'; lp.frequency.value = 140; lp.Q.value = 4;
+        const BASE = [41.2, 41.6, 82.6];
+        const oscs = BASE.map((f, i) => {
             const o = ctx.createOscillator();
             o.type = i === 2 ? 'triangle' : 'sawtooth';
             o.frequency.value = f;
@@ -415,10 +452,17 @@ class Sound {
             return o;
         });
         lp.connect(g); g.connect(this.sfx);
+        // the weight underneath: a sine an octave down
+        const sub = ctx.createOscillator();
+        sub.type = 'sine'; sub.frequency.value = 20.6;
+        const sg = ctx.createGain();
+        sg.gain.value = 0;
+        sub.connect(sg); sg.connect(this.sfx);
+        sub.start(t);
         const air = ctx.createBufferSource();
         air.buffer = this.noise; air.loop = true;
         const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 1.4;
+        bp.type = 'lowpass'; bp.frequency.value = 160; bp.Q.value = 0.8;
         const ag = ctx.createGain();
         ag.gain.value = 0;
         air.connect(bp); bp.connect(ag); ag.connect(this.sfx);
@@ -428,11 +472,14 @@ class Sound {
             set: p => {
                 if (done) return;
                 const n = ctx.currentTime;
-                oscs.forEach((o, i) => o.frequency.setTargetAtTime([55, 55.6, 110.3][i] * (1 + p * 2.2), n, 0.05));
-                lp.frequency.setTargetAtTime(180 + p * 2600, n, 0.05);
-                g.gain.setTargetAtTime(0.015 + p * 0.14, n, 0.05);
-                bp.frequency.setTargetAtTime(500 + p * 3200, n, 0.05);
-                ag.gain.setTargetAtTime(p * 0.1, n, 0.05);
+                const rise = 1 + p * 1.1;
+                oscs.forEach((o, i) => o.frequency.setTargetAtTime(BASE[i] * rise, n, 0.05));
+                sub.frequency.setTargetAtTime(20.6 * rise * 2, n, 0.05);
+                lp.frequency.setTargetAtTime(140 + p * 560, n, 0.05);
+                g.gain.setTargetAtTime(0.03 + p * 0.2, n, 0.05);
+                sg.gain.setTargetAtTime(p * 0.32, n, 0.05);
+                bp.frequency.setTargetAtTime(160 + p * 640, n, 0.05);
+                ag.gain.setTargetAtTime(p * 0.14, n, 0.05);
             },
             release: entered => {
                 if (done) return;
@@ -440,29 +487,38 @@ class Sound {
                 const n = ctx.currentTime;
                 const fade = entered ? 0.12 : 0.5;
                 g.gain.setTargetAtTime(0, n, fade / 3);
+                sg.gain.setTargetAtTime(0, n, fade / 3);
                 ag.gain.setTargetAtTime(0, n, fade / 3);
                 oscs.forEach(o => o.stop(n + fade * 2));
+                sub.stop(n + fade * 2);
                 air.stop(n + fade * 2);
                 if (entered) this.boom();
             },
         };
     }
 
-    /** Through the portal: a deep drop, a rush of air, a spray of bells. */
+    /** Through the portal: a sub drop you feel in the chest, a low rumble, a far second hit. */
     boom() {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.tone(t, { from: 92, to: 26, dur: 2.2, vol: 0.55, attack: 0.01 });
-        this.noiseBurst(t, 2, { type: 'lowpass', from: 2400, to: 160, q: 0.5, vol: 0.32, peak: 0.04 });
-        [86, 90, 93, 98].forEach((n, i) => this.bell(midi(n), t + 0.08 + i * 0.07, 0.05));
+        // the punch: a fast drop that gives the hit its edge
+        this.bass(t, { from: 150, to: 44, dur: 0.42, vol: 0.5, attack: 0.003, cut: 520 });
+        // the weight: a long sub sliding to the floor
+        this.bass(t + 0.01, { from: 62, to: 22, dur: 3, vol: 0.75, attack: 0.02, cut: 200 });
+        // the rumble: low-passed air closing down
+        this.noiseBurst(t, 2.6, { type: 'lowpass', from: 700, to: 50, q: 0.7, vol: 0.34, peak: 0.03 });
+        // the room answering, further off
+        this.bass(t + 0.42, { from: 70, to: 30, dur: 1.6, vol: 0.26, attack: 0.01, cut: 180 });
+        this.flash(t, 1);
+        this.flash(t + 0.42, 0.5);
         this.activity += 2;
     }
 
-    /** Says hello back: a rising run of bells. */
+    /** Says hello back: a rising run of low pulses. */
     hello() {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        [74, 78, 81, 86, 90].forEach((n, i) => this.bell(midi(n + this.transpose), t + i * 0.09, 0.06));
+        [38, 42, 45, 50, 54].forEach((n, i) => this.pulse(midi(n + this.transpose), t + i * 0.11, 0.22, 1.2));
         this.flash(t, 0.8);
     }
 
@@ -470,8 +526,8 @@ class Sound {
     blast(amount) {
         if (!this.on) return;
         const t = this.ctx.currentTime;
-        this.tone(t, { from: 120, to: 34, dur: 1.2, vol: 0.18 + amount * 0.25, attack: 0.008 });
-        this.noiseBurst(t, 1.1, { type: 'lowpass', from: 3200, to: 200, q: 0.6, vol: 0.12 + amount * 0.18, peak: 0.03 });
+        this.bass(t, { from: 110, to: 28, dur: 1.4, vol: 0.24 + amount * 0.34, attack: 0.006, cut: 360 });
+        this.noiseBurst(t, 1.2, { type: 'lowpass', from: 900, to: 70, q: 0.6, vol: 0.12 + amount * 0.18, peak: 0.03 });
         this.activity += amount;
     }
 

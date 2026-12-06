@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import gsap from 'gsap';
 import { SplitText } from 'gsap/SplitText';
-import { useV2 } from '../ctx';
+import { useV2, calm } from '../ctx';
 import { WORKS, workBySlug } from '../data';
 import { Footer } from './shared';
 import { useReveals } from '../reveals';
@@ -46,7 +46,7 @@ function CaseV2({ slug }) {
     });
 
     useEffect(() => {
-        if (!entered) return;
+        if (!entered || calm()) return;
         const ctx = gsap.context(() => {
             const t = SplitText.create('.v2-case-title', { type: 'chars', mask: 'chars', charsClass: 'v2-ch' });
             gsap.from(t.chars, { yPercent: 115, duration: 1.5, ease: 'expo.out', stagger: 0.035, delay: 0.35 });
