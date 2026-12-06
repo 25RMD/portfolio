@@ -211,12 +211,6 @@ function Portal({ progress, loaded, onDone, onGone }) {
         sound.resume();
     }, []);
 
-    const quiet = () => {
-        if (!ready) return;
-        sound.setMuted(true);
-        enter();
-    };
-
     useEffect(() => {
         const h = hold.current;
         const key = e => {
@@ -266,9 +260,8 @@ function Portal({ progress, loaded, onDone, onGone }) {
                 <div className="v2-portal-foot">
                     <p className="v2-portal-status">
                         <span className="v2-portal-st-a">Opening the portal</span>
-                        <span className="v2-portal-st-b">Hold to enter <span className="v2-dim">· best with sound</span></span>
+                        <span className="v2-portal-st-b">Hold to enter</span>
                     </p>
-                    <button type="button" className="v2-link v2-portal-quiet" onClick={quiet} disabled={!ready}>Enter without sound</button>
                 </div>
             </div>
             <div className="v2-portal-flash" ref={flash} aria-hidden="true" />
