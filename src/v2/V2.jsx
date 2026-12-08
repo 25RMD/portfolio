@@ -246,7 +246,7 @@ function Portal({ progress, loaded, onDone, onGone }) {
             <div className="v2-portal-ui">
                 <div className="v2-portal-meta" aria-hidden="true">
                     <p>Daniel Utho</p>
-                    <p>Portfolio <em>MMXXVI</em></p>
+                    <p>Portfolio</p>
                     <p>Nigeria</p>
                 </div>
                 <div className="v2-portal-core">
