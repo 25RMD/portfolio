@@ -9,7 +9,7 @@ export const SKILLS = [
 
 export const STATS = [
     { value: '6+', label: 'Projects' },
-    { value: '3+', label: 'Years experience' },
+    { value: '5+', label: 'Years experience' },
     { value: '2', label: 'Frameworks mastered' },
     { value: '100%', label: 'Passion' },
 ];
