@@ -161,6 +161,7 @@ export class Matter {
         this.pointerSmooth = new THREE.Vector2(0, 0);
         this.lastMove = -1e9;
         this.touch = false;
+        this.touching = false;   // a finger is on the glass
         this.onFrame = null;
         this.camZ = CAM_Z;     // the portal flies the camera in; layout always uses CAM_Z
         this.spinBoost = 1;    // spins speed up together without jumping
@@ -326,9 +327,11 @@ export class Matter {
         this.tick = this.tick.bind(this);
         this.onMove = this.onMove.bind(this);
         this.onDown = this.onDown.bind(this);
+        this.onTouch = this.onTouch.bind(this);
         window.addEventListener('resize', this.onResize);
         window.addEventListener('pointermove', this.onMove, { passive: true });
         window.addEventListener('pointerdown', this.onDown, { passive: true });
+        ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(n => window.addEventListener(n, this.onTouch, { passive: true }));
         this.resize();
         this.last = performance.now();
         this.raf = requestAnimationFrame(this.tick);
@@ -512,19 +515,34 @@ export class Matter {
         if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
         const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
         const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
-        this.touch = e.pointerType === 'touch';
-        if (this.touch && e.pressure === 0 && e.buttons === 0) return;
+        // fingers come in through the touch events, which keep reporting while the page scrolls
+        if (e.pointerType === 'touch') return;
+        this.touch = false;
         this.pointer.set(x, y);
         this.lastMove = performance.now();
     }
 
     onDown(e) {
         if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
-        this.touch = e.pointerType === 'touch';
+        if (e.pointerType === 'touch') return;
+        this.touch = false;
         const x = (e.clientX / (this.width || window.innerWidth)) * 2 - 1;
         const y = -(e.clientY / (this.height || window.innerHeight)) * 2 + 1;
         this.pointer.set(x, y);
-        if (this.touch) this.pointerPrev.set(x, y);
+        this.lastMove = performance.now();
+    }
+
+    /** A finger is a cursor: it stirs the dust, lights the dark room and leans the camera. */
+    onTouch(e) {
+        const t = e.touches[0];
+        if (!t) { this.touching = false; return; }
+        const x = (t.clientX / (this.width || window.innerWidth)) * 2 - 1;
+        const y = -(t.clientY / (this.height || window.innerHeight)) * 2 + 1;
+        this.touch = true;
+        this.touching = true;
+        this.pointer.set(x, y);
+        // a fresh finger starts where it lands, without sweeping across from the last one
+        if (e.type === 'touchstart') { this.pointerPrev.set(x, y); this.pointerSmooth.set(x, y); }
         this.lastMove = performance.now();
     }
 
@@ -594,7 +612,7 @@ export class Matter {
 
         // pointer: the wake only follows real movement; the lens fades when the pointer rests or leaves
         const moving = now - this.lastMove < 1600;
-        this.hover += ((moving && !this.touch ? 1 : 0) - this.hover) * ease(3);
+        this.hover += (((this.touch ? this.touching : moving) ? 1 : 0) - this.hover) * ease(this.touch ? 6 : 3);
         this.pointerSmooth.lerp(this.pointer, ease(9));
 
         // the camera leans toward the pointer, so the depth in the dust shows
@@ -681,6 +699,7 @@ export class Matter {
         window.removeEventListener('resize', this.onResize);
         window.removeEventListener('pointermove', this.onMove);
         window.removeEventListener('pointerdown', this.onDown);
+        ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(n => window.removeEventListener(n, this.onTouch));
         for (const s of this.shapes.values()) { s.pos.dispose(); s.col.dispose(); }
         this.trail.forEach(t => t.dispose());
         if (this.sim) {

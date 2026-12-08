@@ -53,10 +53,10 @@ function useIdle(entered, menu) {
     }, [entered, menu]);
 }
 
-/** Hold the mouse down on empty space: a gravity well. Let go: it throws everything back out. */
+/** Hold the mouse or a finger down on empty space: a gravity well. Let go: it throws everything back out. */
 function useWell(entered) {
     useEffect(() => {
-        if (!entered || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        if (!entered) return;
         const html = document.documentElement;
         let timer = 0, start = null, on = false, t0 = 0, charge = null, raf = 0;
         const blocked = el => el.closest('a, button, input, textarea, select, label, [data-cursor], .v2-menu, .v2-portal, .v2-head');
@@ -65,9 +65,9 @@ function useWell(entered) {
             charge?.set(Math.min(1, held / 2.5) * 0.55);
             raf = requestAnimationFrame(grow);
         };
-        const down = e => {
-            if (e.pointerType !== 'mouse' || e.button !== 0 || !(e.target instanceof Element) || blocked(e.target)) return;
-            start = [e.clientX, e.clientY];
+        const begin = (x, y, wait) => {
+            clearTimeout(timer);
+            start = [x, y];
             timer = setTimeout(() => {
                 if (!director.engine) return;
                 on = true;
@@ -77,10 +77,14 @@ function useWell(entered) {
                 director.engine.well = 1;
                 charge = sound.charge();
                 grow();
-            }, 220);
+            }, wait);
+        };
+        const down = e => {
+            if (e.pointerType !== 'mouse' || e.button !== 0 || !(e.target instanceof Element) || blocked(e.target)) return;
+            begin(e.clientX, e.clientY, 220);
         };
         const move = e => {
-            if (!start || on) return;
+            if (!start || on || e.pointerType === 'touch') return;
             if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8) { clearTimeout(timer); start = null; }
         };
         const up = () => {
@@ -97,15 +101,39 @@ function useWell(entered) {
             sound.blast(amount);
             html.classList.remove('v2-well');
         };
+        // a finger that moves early is scrolling; one that stays put opens the well, and from
+        // then on the page holds still so the finger can drag it around
+        const touchStart = e => {
+            if (e.touches.length !== 1) { up(); return; }
+            if (!(e.target instanceof Element) || blocked(e.target)) return;
+            begin(e.touches[0].clientX, e.touches[0].clientY, 320);
+        };
+        const touchMove = e => {
+            if (on) { if (e.cancelable) e.preventDefault(); return; }
+            if (e.touches[0]) move(e.touches[0]);
+        };
+        // a long press must not pop up the system menu over the well
+        const menu = e => { if (e.target instanceof Element && !blocked(e.target) && (start || on)) e.preventDefault(); };
+        window.addEventListener('touchstart', touchStart, { passive: true });
+        window.addEventListener('touchmove', touchMove, { passive: false });
+        window.addEventListener('touchend', up);
+        window.addEventListener('touchcancel', up);
+        window.addEventListener('contextmenu', menu);
         window.addEventListener('pointerdown', down);
         window.addEventListener('pointermove', move, { passive: true });
-        window.addEventListener('pointerup', up);
+        const pointerUp = e => { if (e.pointerType !== 'touch') up(); };
+        window.addEventListener('pointerup', pointerUp);
         window.addEventListener('blur', up);
         return () => {
             up();
+            window.removeEventListener('touchstart', touchStart);
+            window.removeEventListener('touchmove', touchMove);
+            window.removeEventListener('touchend', up);
+            window.removeEventListener('touchcancel', up);
+            window.removeEventListener('contextmenu', menu);
             window.removeEventListener('pointerdown', down);
             window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointerup', pointerUp);
             window.removeEventListener('blur', up);
         };
     }, [entered]);
@@ -184,7 +212,7 @@ function useTilt() {
         const clamp = v => Math.max(-1, Math.min(1, v));
         const read = e => {
             const eng = director.engine;
-            if (!eng || e.beta == null || e.gamma == null) return;
+            if (!eng || eng.touching || e.beta == null || e.gamma == null) return;
             const ang = screen.orientation?.angle ?? 0;
             let gx = e.gamma, gy = e.beta;
             if (ang === 90) { gx = e.beta; gy = -e.gamma; } else if (ang === 270 || ang === -90) { gx = -e.beta; gy = e.gamma; }

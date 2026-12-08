@@ -40,6 +40,12 @@ body.v2-body {
     -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 html:has(body.v2-body) { background: #000; }
+/* fingers play with the dust, so a press or a drag must never select text or raise the system menu */
+@media (pointer: coarse) {
+    body.v2-body, body.v2-body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    body.v2-body input, body.v2-body textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+    body.v2-body img { -webkit-user-drag: none; }
+}
 html.v2-locked, html.v2-locked body { overflow: hidden; }
 html.v2-cursor-on body.v2-body, html.v2-cursor-on body.v2-body * { cursor: none !important; }
 /* typing still gets a real caret pointer */
