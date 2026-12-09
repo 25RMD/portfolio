@@ -149,7 +149,7 @@ export default function HomeV2() {
                 <p className="v2-label" data-lines>Selected work, 2025 to 2026</p>
                 {/* the heading is written in the dust itself; this copy is for screen readers */}
                 <h2 className="v2-sr">Selected work</h2>
-                <p className="v2-work-intro-foot v2-label" data-lines>Six projects <span className="v2-dim">/ Move through the letters</span></p>
+                <p className="v2-work-intro-foot v2-label" data-lines>Nine projects <span className="v2-dim">/ Move through the letters</span></p>
             </section>
 
             <section className="v2-work" style={{ '--n': N }}>

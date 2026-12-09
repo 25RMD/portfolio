@@ -1,6 +1,6 @@
 // Everything the old site said, kept as data for the new one.
 
-export const ORDER_SLUGS = ['black-lotus', 'ee-wellness', 'tomsu-foundation', 'tracklearn', 'platz', 'precog'];
+export const ORDER_SLUGS = ['black-lotus', 'ee-wellness', 'rentmate', 'owambe-house', 'moghene', 'tomsu-foundation', 'tracklearn', 'platz', 'precog'];
 
 export const SKILLS = [
     { category: 'Frontend', items: ['React & Next.js', 'Three.js', 'WebGL', 'GSAP & Framer Motion', 'Tailwind'] },
