@@ -234,7 +234,7 @@ function StringLights({ from, to, count = 14 }) {
 export function Rooftop() {
     const counters = useMemo(() => [
         counterTexture('6+', 'Projects'),
-        counterTexture('5+', 'Years experience'),
+        counterTexture('4+', 'Years experience'),
         counterTexture('2', 'Frameworks mastered'),
         counterTexture('100%', 'Passion'),
     ], []);
