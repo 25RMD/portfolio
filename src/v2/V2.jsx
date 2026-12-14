@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -448,7 +448,9 @@ export default function V2({ webgl = true }) {
     const onHome = location.pathname === '/';
     useLife({ entered, menu, pathname: location.pathname });
 
-    useEffect(() => {
+    // before the first paint: every size and spacing on the page hangs off this class,
+    // and without it the splash text piles up in the top-left corner for a moment
+    useLayoutEffect(() => {
         document.body.classList.add('v2-body');
         if (!document.querySelector(`link[href="${SERIF}"]`)) {
             const l = document.createElement('link');
