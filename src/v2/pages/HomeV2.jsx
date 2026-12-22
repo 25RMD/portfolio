@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { useV2, useJump, calm } from '../ctx';
-import { WORKS, SKILLS, STATS, SOCIALS, EMAIL } from '../data';
+import { WORKS, SKILLS, STATS, SOCIALS, EMAIL, CV } from '../data';
 import { director } from '../engine/director';
 import { getLenis } from '../../hooks/useLocomotiveScroll';
 import { MailLink, ContactForm, Footer, Clock } from './shared';
@@ -136,11 +136,11 @@ export default function HomeV2() {
             <section className="v2-about" id="about" data-matter="orb" data-place="orb">
                 <p className="v2-label" data-lines>About</p>
                 <p className="v2-manifesto" data-words data-depth="9">
-                    Websites and apps for a Nigerian wellness centre, a West African NGO, a school platform and a dev agency, and two Web3 products built end to end.
+                    I build web and mobile products for a wellness club, a Hausa-first AI assistant, a housing platform and a school tool. Four of them are on the App Store.
                 </p>
                 <div className="v2-about-cols">
-                    <p data-lines>On the frontend I build what people touch: EE Wellness&rsquo;s booking site and app, the Tomsu Foundation&rsquo;s donor platform, Tracklearn&rsquo;s dashboard and learning app, and Black Lotus&rsquo;s own site.</p>
-                    <p data-lines>Full stack when the work calls for it: Platz tokenises land on Ethereum, and Precog reads Solana on-chain data to flag scams before traders buy in. Based in Nigeria, working with anyone.</p>
+                    <p data-lines>I&rsquo;m a frontend and mobile engineer with 4 years&rsquo; experience in React, React Native and Next.js. I work at Resence, and I co-founded Black Lotus, a product studio in Abuja.</p>
+                    <p data-lines>I go further down the stack when the work calls for it: Ark, my own project, runs private Bitcoin payments on Solana&rsquo;s test network. Based in Nigeria, open to remote roles.</p>
                 </div>
             </section>
 
@@ -225,11 +225,15 @@ export default function HomeV2() {
             <section className="v2-contact" id="contact" data-matter="vortex" data-place="vortex">
                 <p className="v2-label" data-lines>Contact</p>
                 <h2 className="v2-contact-title" data-lines data-depth="12">Let&rsquo;s build <em>something</em> that moves.</h2>
-                <p className="v2-contact-sub" data-lines>Have a project in mind? I&rsquo;m available for freelance work and collaborations. It&rsquo;s <Clock /> in Nigeria.</p>
+                <p className="v2-contact-sub" data-lines>I&rsquo;m looking for a frontend or mobile role, remote or in Nigeria. It&rsquo;s <Clock /> here.</p>
+                <div className="v2-contact-links">
+                    <a className="v2-btn v2-btn-solid" data-magnetic href={CV} download>Download CV <span className="v2-arrow">&darr;</span></a>
+                    <a className="v2-btn" data-magnetic href={SOCIALS[0].href} target="_blank" rel="noopener noreferrer">LinkedIn <span className="v2-arrow">&#8599;</span></a>
+                </div>
                 <MailLink />
             </section>
             <div className="v2-contact-more">
-                <p className="v2-label">Or tell me about it</p>
+                <p className="v2-label">Or write to me here</p>
                 <ContactForm />
                 <ul className="v2-contact-social">
                     {SOCIALS.map(s => <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer" data-magnetic>{s.label}</a></li>)}

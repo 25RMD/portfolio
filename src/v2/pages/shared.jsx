@@ -36,7 +36,7 @@ export function ContactForm() {
     const on = e => setData(d => ({ ...d, [e.target.name]: e.target.value }));
     const submit = e => {
         e.preventDefault();
-        const subject = `Project inquiry from ${data.name}`;
+        const subject = `Message from ${data.name}, via your portfolio`;
         const body = `Name: ${data.name}
 Email: ${data.email}
 
@@ -49,8 +49,8 @@ ${data.message}`;
         <form className="v2-form" onSubmit={submit}>
             <label><span>Your name</span><input name="name" required value={data.name} onChange={on} autoComplete="name" /></label>
             <label><span>Your email</span><input name="email" type="email" required value={data.email} onChange={on} autoComplete="email" /></label>
-            <label className="wide"><span>What are we building?</span><input name="message" required value={data.message} onChange={on} /></label>
-            <button type="submit" className="v2-btn" data-magnetic>{sent ? 'Opening your mail app' : 'Send inquiry'} <span className="v2-arrow">&rarr;</span></button>
+            <label className="wide"><span>What&rsquo;s the role or project?</span><input name="message" required value={data.message} onChange={on} /></label>
+            <button type="submit" className="v2-btn" data-magnetic>{sent ? 'Opening your mail app' : 'Send message'} <span className="v2-arrow">&rarr;</span></button>
         </form>
     );
 }

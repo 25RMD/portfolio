@@ -1,5 +1,5 @@
 import PROJECTS from '../data/projects';
-import { ORDER_SLUGS, SKILLS, SOCIALS, EMAIL } from '../overlay/content';
+import { ORDER_SLUGS, SKILLS, SOCIALS, EMAIL, CV } from '../overlay/content';
 
 const file = p => p.websiteImage.split('/').pop().replace(/\.\w+$/, '');
 
@@ -20,10 +20,10 @@ export const workBySlug = slug => WORKS.find(w => w.slug === slug) || null;
 
 // counted from the work itself, so they can never drift from it
 export const STATS = [
-    { value: String(WORKS.length), label: 'Products shipped' },
-    { value: String(WORKS.filter(w => w.phones.length).length), label: 'Mobile apps' },
-    { value: String(new Set(WORKS.flatMap(w => w.tags).filter(t => /ethereum|solana/i.test(t))).size), label: 'Blockchains' },
-    { value: '4+', label: 'Years building' },
+    { value: String(WORKS.length), label: 'Projects' },
+    { value: String(WORKS.filter(w => w.stores?.ios).length), label: 'On the App Store' },
+    { value: String(WORKS.filter(w => w.stores?.android).length), label: 'On Google Play' },
+    { value: '4', label: 'Years building' },
 ];
 
-export { SKILLS, SOCIALS, EMAIL };
+export { SKILLS, SOCIALS, EMAIL, CV };

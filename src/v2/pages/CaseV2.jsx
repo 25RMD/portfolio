@@ -79,6 +79,17 @@ function CaseV2({ slug }) {
                 <p className="v2-label" data-lines>(Overview)</p>
                 <p className="v2-case-lead" data-words>{w.description}</p>
                 <a className="v2-btn" href={w.link} target="_blank" rel="noopener noreferrer" data-magnetic>Visit {w.host} <span className="v2-arrow">&#8599;</span></a>
+                <div className="v2-case-study">
+                    <div><h2 className="v2-label">The problem</h2><p>{w.problem}</p></div>
+                    <div><h2 className="v2-label">What I built</h2><ul>{w.built.map(b => <li key={b}>{b}</li>)}</ul></div>
+                    <div><h2 className="v2-label">Where it stands</h2><p>{w.result}</p></div>
+                </div>
+                {w.stores && (
+                    <div className="v2-case-stores">
+                        {w.stores.ios && <a className="v2-btn" href={w.stores.ios} target="_blank" rel="noopener noreferrer" data-magnetic>App Store <span className="v2-arrow">&#8599;</span></a>}
+                        {w.stores.android && <a className="v2-btn" href={w.stores.android} target="_blank" rel="noopener noreferrer" data-magnetic>Google Play <span className="v2-arrow">&#8599;</span></a>}
+                    </div>
+                )}
             </section>
 
             <section className="v2-case-shots">
@@ -97,7 +108,7 @@ function CaseV2({ slug }) {
                                 </figure>
                             ))}
                         </div>
-                        <figcaption className="v2-shot-cap"><span>Mobile app</span><span>iOS &amp; Android</span></figcaption>
+                        <figcaption className="v2-shot-cap"><span>Mobile app</span><span>{w.stores?.android ? 'iOS & Android' : 'iOS'}</span></figcaption>
                     </>
                 )}
             </section>

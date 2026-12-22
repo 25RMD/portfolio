@@ -8,7 +8,7 @@ export const SITE = 'https://danielutho.vercel.app';
 
 export const HOME = {
     title: 'Daniel Utho — Software developer in Nigeria · Web, mobile & WebGL',
-    description: 'Daniel Utho is a Nigeria-based software developer building immersive websites, mobile apps and WebGL experiences. Nine shipped projects, from agencies to Web3.',
+    description: 'Daniel Utho is a Nigeria-based software developer building immersive websites, mobile apps and WebGL experiences. Nine projects, four of them on the App Store.',
     path: '/',
     image: '/og.jpg',
 };
